@@ -1112,6 +1112,9 @@ class Grid(QAbstractScrollArea):
                 self.fill_edge("down")
             elif k == Qt.Key_R:
                 self.fill_edge("right")
+            elif k in (Qt.Key_Colon,) or (k == Qt.Key_Semicolon and shift):
+                import datetime
+                self.wb.set_values(self.sheet.name, [(self.cur[0], self.cur[1], datetime.datetime.now().strftime("%H:%M"))])
             elif k == Qt.Key_Semicolon:
                 import datetime
                 from .numfmt import dt_to_serial
@@ -1359,6 +1362,9 @@ class Grid(QAbstractScrollArea):
             if e.modifiers() & Qt.AltModifier:
                 ed.insert("\n")
                 return
+            if e.modifiers() & Qt.ControlModifier:      # Excel: Ctrl+Enter puts the entry into every selected cell
+                self.fill_selection_with(ed.text())
+                return
             self.commit_edit(move=(-1 if shift else 1, 0))
         elif k in (Qt.Key_Tab, Qt.Key_Backtab):
             self.commit_edit(move=(0, -1 if (shift or k == Qt.Key_Backtab) else 1))
@@ -1571,6 +1577,21 @@ class Grid(QAbstractScrollArea):
         self.viewport().update()
 
     # fill ------------------------------------------------------------
+    def fill_selection_with(self, text):
+        """Ctrl+Enter: the typed entry goes into all selected cells (formulas shift like copy and paste)"""
+        from .formula import shift_formula
+        r0, c0 = self.edit_origin
+        self._close_editor()
+        vals = []
+        for (r1, c1, r2, c2) in self.sel:
+            for r in range(r1, min(r2, r1 + 5000) + 1):
+                for c in range(c1, min(c2, c1 + 500) + 1):
+                    t = shift_formula(text, r - r0, c - c0) if text.startswith("=") else text
+                    vals.append((r, c, t))
+        if vals:
+            self.wb.set_values(self.sheet.name, vals, "Fill selection")
+        self.viewport().update()
+
     def fill_edge(self, direction):
         r1, c1, r2, c2 = self.sel[-1]
         if direction == "down":
