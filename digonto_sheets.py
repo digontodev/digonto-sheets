@@ -164,6 +164,24 @@ class SheetsWindow(QMainWindow):
         A.a_chart = act(A, "Chart ...", self.insert_chart, None, "Insert chart from selected cells", "chart")
         A.a_fmt = act(A, "Format cells ...", self.format_dialog, "Ctrl+1")
         A.a_paintfmt = act(A, "Paint format", self.paint_format, None, "Copy the look of this cell to others", "paintformat", True)
+        # Excel keyboard shortcuts
+        A.a_nextsheet = act(A, "Next sheet", lambda: self.step_sheet(1), "Ctrl+PgDown")
+        A.a_prevsheet = act(A, "Previous sheet", lambda: self.step_sheet(-1), "Ctrl+PgUp")
+        A.a_ins = act(A, "Insert cells (rows or columns)", self.insert_smart, "Ctrl++")
+        A.a_ins.setShortcuts([QKeySequence("Ctrl++"), QKeySequence("Ctrl+Shift+="), QKeySequence("Ctrl+Shift++")])
+        A.a_del = act(A, "Delete cells (rows or columns)", self.delete_smart, "Ctrl+-")
+        A.a_hiderow = act(A, "Hide rows", lambda: self.hide("row", True), "Ctrl+9")
+        A.a_hidecol = act(A, "Hide columns", lambda: self.hide("col", True), "Ctrl+0")
+        A.a_unhiderow = act(A, "Unhide rows", lambda: self.unhide("row"), "Ctrl+Shift+9")
+        A.a_strike5 = act(A, "Strikethrough", lambda: self.toggle("strike"), "Ctrl+5")
+        for key, code, name in (("Ctrl+Shift+1", "#,##0.00", "Number"), ("Ctrl+Shift+2", "hh:mm", "Time"),
+                                ("Ctrl+Shift+3", "dd.mm.yyyy", "Date"), ("Ctrl+Shift+4", "#,##0.00 €", "Currency"),
+                                ("Ctrl+Shift+5", "0%", "Percent"), ("Ctrl+Shift+6", "0.00E+00", "Scientific"),
+                                ("Ctrl+Shift+`", "General", "General")):
+            act(A, f"{name} format", lambda code=code, name=name: self.apply(lambda s, code=code: s._replace(fmt=code), name), key)
+        A.a_outline = act(A, "Outline border", lambda: self.borders("outer"), "Ctrl+Shift+7")
+        A.a_noborder = act(A, "Remove borders", lambda: self.borders("none"), "Ctrl+Shift+-")
+        A.a_saveas12 = act(A, "Save as ...", lambda: self.save(True), "F12")
 
     def build_menu(self):
         mb = self.menuBar()
@@ -1016,6 +1034,32 @@ class SheetsWindow(QMainWindow):
         r1, c1, r2, c2 = self.grid.sel[-1]
         self.wb.delete(self.grid.sheet.name, "col", c1, min(c2, COLS - 1) - c1 + 1)
         self.after_history()
+
+    def step_sheet(self, d):
+        n = self.tabs.count()
+        if n > 1:
+            self.tabs.setCurrentIndex((self.tabs.currentIndex() + d) % n)
+
+    def _whole(self):
+        r1, c1, r2, c2 = self.grid.sel[-1]
+        return ("row" if c1 == 0 and c2 >= COLS - 1 else "col" if r1 == 0 and r2 >= ROWS - 1 else None)
+
+    def insert_smart(self):
+        """Ctrl++ like Excel: whole columns selected -> insert columns, otherwise insert rows above"""
+        self.insert_cols(False) if self._whole() == "col" else self.insert_rows(False)
+
+    def delete_smart(self):
+        """Ctrl+- like Excel: whole columns selected -> delete columns, otherwise delete the selected rows"""
+        self.delete_cols() if self._whole() == "col" else self.delete_rows()
+
+    def unhide(self, axis):
+        sh = self.grid.sheet
+        if axis == "row":
+            r1, c1, r2, c2 = self.grid.sel[-1]
+            s = {r for r in sh.hidden_rows if not (r1 - 1 <= r <= r2 + 1)}
+            self.wb.set_prop(sh.name, "hidden_rows", s, "Unhide rows")
+        self.grid.reload_axes()
+        self.grid.viewport().update()
 
     def hide(self, axis, on):
         sh = self.grid.sheet
@@ -1873,7 +1917,9 @@ class SheetsWindow(QMainWindow):
             "<b>Formulas</b>: start with =, click cells to add references, F4 toggles $, Tab accepts a function suggestion, Alt+= AutoSum<br>"
             "<b>Copy</b>: Ctrl+C / X / V, Ctrl+Shift+V values only, Ctrl+D fill down, Ctrl+R fill right, drag the small square to fill<br>"
             "<b>Format</b>: Ctrl+B / I / U, Ctrl+1 format cells<br>"
-            "<b>Other</b>: Ctrl+Z / Y undo redo, Ctrl+F find, Ctrl+H replace, Ctrl+G go to, Ctrl+; today's date, Ctrl+wheel zoom"))
+            "<b>Other</b>: Ctrl+Z / Y undo redo, Ctrl+F find, Ctrl+H replace, Ctrl+G go to, Ctrl+; today's date, Ctrl+Shift+; time, Ctrl+wheel zoom<br>"
+            "<b>Like Excel</b>: Ctrl+Enter fills the selection, Ctrl+PgUp / PgDn sheets, Ctrl++ / Ctrl+- insert / delete, Ctrl+9 / Ctrl+0 hide rows / columns, "
+            "Ctrl+Shift+1…6 number / time / date / currency / percent / scientific, Ctrl+5 strikethrough, Ctrl+Shift+7 outline border, F12 save as"))
 
     def about(self):
         QMessageBox.about(self, f"About {APP_NAME}", f"<h3>{APP_NAME} {VERSION}</h3><p>Spreadsheets with 170+ formulas, charts, conditional formats, filters, "
