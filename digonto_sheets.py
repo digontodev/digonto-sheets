@@ -442,23 +442,31 @@ class SheetsWindow(QMainWindow):
         w = QWidget()
         w.setStyleSheet("background:#F2EDF7;")
         lay = QHBoxLayout(w)
-        lay.setContentsMargins(6, 2, 6, 0)
-        lay.setSpacing(2)
-        add = QToolButton()
-        add.setIcon(icon("plus"))
-        add.setToolTip("Add a sheet")
-        add.setAutoRaise(True)
-        add.clicked.connect(self.add_sheet)
-        lay.addWidget(add)
+        lay.setContentsMargins(6, 0, 6, 2)
+        lay.setSpacing(0)
         self.tabs = QTabBar()
         self.tabs.setMovable(True)
         self.tabs.setExpanding(False)
         self.tabs.setDrawBase(False)
         self.tabs.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.tabs.setStyleSheet("QTabBar::tab{background:#EBE3F3; color:#3B2A63; padding:5px 16px; margin-right:1px; border:1px solid #D7CFDD; border-top:0; border-bottom-left-radius:6px; border-bottom-right-radius:6px;}"
-                                "QTabBar::tab:selected{background:white; color:#8A2150; font-weight:600; border-bottom:3px solid #C2395C;}"
-                                "QTabBar::tab:hover:!selected{background:#E3D7EF;}")
-        lay.addWidget(self.tabs, 1)
+        # the same tabs as every Digonto program (outlined, the open one solid), hanging below the sheet
+        self.tabs.setStyleSheet("QTabBar::tab{background:transparent; color:#C9B6DA; padding:5px 16px; margin-right:4px; min-height:18px;"
+                                "border:1px solid rgba(255,255,255,0.20); border-top:0; border-bottom-left-radius:8px; border-bottom-right-radius:8px;}"
+                                "QTabBar::tab:selected{background:#15102F; color:#FFD08A; font-weight:600; border-color:rgba(255,255,255,0.26);}"
+                                "QTabBar::tab:hover:!selected{background:rgba(255,255,255,0.05);}")
+        lay.addWidget(self.tabs, 0, Qt.AlignTop)
+        fr = getattr(ui, "_dg_frame", None)
+        if fr is not None:
+            fr.snug_tabs(self.tabs)
+            add = fr.new_tab_button(self.add_sheet, "Add a sheet", bottom=True)
+        else:
+            add = QToolButton()
+            add.setIcon(icon("plus"))
+            add.setToolTip("Add a sheet")
+            add.setAutoRaise(True)
+            add.clicked.connect(self.add_sheet)
+        lay.addWidget(add, 0, Qt.AlignTop)
+        lay.addStretch(1)
         return w
 
     def build_status(self):

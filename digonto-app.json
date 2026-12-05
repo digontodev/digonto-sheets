@@ -1,12 +1,13 @@
 {
   "slug": "digonto-sheets",
   "name": "Digonto Sheets",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "comment": "Spreadsheets with formulas, charts, XLSX and CSV",
   "entry": "digonto_sheets.py",
   "files": [
     "digonto_sheets.py",
     "digonto_ui.py",
+    "digonto_frame.py",
     "digonto_office.py",
     "sheetkit",
     "assets",
