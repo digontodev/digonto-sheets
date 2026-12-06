@@ -61,6 +61,97 @@ class Suggest(QListWidget):
         self.chosen = lambda name: None
 
 
+class QuickChart(QWidget):
+    """the CHART panel on the right (prototype): a quick bar chart of the numbers you select"""
+    COLS = ["#FF7A59", "#E8577E", "#FFB347", "#FF6F8E", "#FFB05A", "#C2395C"]
+
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self.setFixedWidth(250)
+        self.title, self.bars, self.note = "CHART", [], "Select numbers to see them here."
+        self._key = None
+
+    def refresh(self):
+        if not self.isVisible():
+            return
+        g = self.win.grid
+        r1, c1, r2, c2 = g.sel[-1]
+        key = (g.sheet.name, r1, c1, r2, c2, self.win.wb.version if hasattr(self.win.wb, "version") else id(g.sheet.cells))
+        r2, c2 = min(r2, r1 + 60), min(c2, c1 + 60)
+        wb, sh = self.win.wb, g.sheet.name
+        vals = []
+        vertical = (c2 - c1) <= (r2 - r1)
+        if vertical:                       # one value per row: label from column A, title from the header row
+            col = c1 if c1 == c2 else c2
+            for r in range(r1, r2 + 1):
+                v = wb.cell_value(sh, r, col)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    lab = wb.cell_value(sh, r, 0) if col != 0 else F.cell_name(r, col)
+                    vals.append((str(lab if lab not in (None, "") else r + 1)[:8], v))
+            head = wb.cell_value(sh, 0, col) if r1 > 0 else None
+        else:
+            row = r1 if r1 == r2 else r2
+            for c in range(c1, c2 + 1):
+                v = wb.cell_value(sh, row, c)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    lab = wb.cell_value(sh, 0, c) if row != 0 else F.col_name(c)
+                    vals.append((str(lab if lab not in (None, "") else F.col_name(c))[:8], v))
+            head = wb.cell_value(sh, row, 0) if c1 > 0 else None
+        vals = vals[:12]
+        self.bars = vals
+        self.title = "CHART" + (f" · {str(head).upper()[:22]}" if head not in (None, "") else "")
+        if len(vals) >= 1:
+            lo, hi = min(v for _, v in vals), max(v for _, v in vals)
+            self.note = f"{lo:,.10g} – {hi:,.10g}" if lo != hi else f"{lo:,.10g}"
+        else:
+            self.note = "Select numbers to see them here."
+        self.update()
+
+    def paintEvent(self, _):
+        from PySide6.QtGui import QPainter, QPen
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(QColor(255, 255, 255, 26), 1))
+        p.drawLine(0, 0, 0, self.height())
+        f = p.font()
+        f.setPixelSize(11)
+        f.setBold(True)
+        f.setLetterSpacing(QFont.AbsoluteSpacing, 1)
+        p.setFont(f)
+        p.setPen(QColor("#BBA6CF"))
+        p.drawText(QRectF(16, 14, self.width() - 28, 18), Qt.AlignLeft | Qt.AlignVCenter, self.title)
+        top, h = 46, 170
+        base = top + h
+        f.setBold(False)
+        f.setLetterSpacing(QFont.AbsoluteSpacing, 0)
+        if self.bars:
+            mx = max(max(abs(v) for _, v in self.bars), 1e-12)
+            n = len(self.bars)
+            slot = (self.width() - 32) / n
+            bw = max(6.0, min(32.0, slot * 0.55))
+            for i, (lab, v) in enumerate(self.bars):
+                x = 16 + slot * i + (slot - bw) / 2
+                bh = max(2.0, abs(v) / mx * (h - 8))
+                p.setPen(Qt.NoPen)
+                p.setBrush(QColor(self.COLS[i % len(self.COLS)]))
+                p.drawRoundedRect(QRectF(x, base - bh, bw, bh), 4, 4)
+                f.setPixelSize(10 if n > 6 else 11)
+                p.setFont(f)
+                p.setPen(QColor("#C9B6DA"))
+                every = max(1, int(30 // max(1.0, slot)) + (1 if slot < 30 else 0))
+                if i % every == 0:
+                    p.drawText(QRectF(16 + slot * i - slot, base + 6, slot * 3, 16), Qt.AlignHCenter | Qt.AlignTop,
+                               lab[:3] if slot < 30 else lab)
+        p.setPen(QPen(QColor(255, 255, 255, 40), 1))
+        p.drawLine(16, int(base) + 1, self.width() - 16, int(base) + 1)
+        f.setPixelSize(12)
+        p.setFont(f)
+        p.setPen(QColor("#C9B6DA"))
+        p.drawText(QRectF(16, base + 28, self.width() - 32, 40), Qt.AlignLeft | Qt.TextWordWrap, self.note)
+        p.end()
+
+
 class SheetsWindow(QMainWindow):
     def __init__(self, path=None):
         super().__init__()
@@ -81,18 +172,28 @@ class SheetsWindow(QMainWindow):
         cl.setContentsMargins(0, 0, 0, 0)
         cl.setSpacing(0)
         cl.addWidget(header)
-        self.tb1 = self.make_toolbar()
-        self.tb2 = self.make_toolbar()
+        self.tb_top = self.make_toolbar()      # row 1 (in the top bar): undo, data, charts, the new Excel tools
+        self.tb1 = self.make_toolbar()         # row 2: font, colours, borders, alignment, number format
+        self.tb2 = self.tb1
         self.work = QWidget()
         wl = QVBoxLayout(self.work)
         wl.setContentsMargins(0, 0, 0, 0)
         wl.setSpacing(0)
         wl.addWidget(self.tb1)
-        wl.addWidget(self.tb2)
         self.build_toolbars()
         wl.addWidget(self.build_formula_bar())
-        wl.addWidget(self.grid, 1)
-        wl.addWidget(self.build_tabs())
+        mid = QHBoxLayout()                    # the sheet | the CHART panel on the right (prototype)
+        mid.setContentsMargins(0, 0, 0, 0)
+        mid.setSpacing(0)
+        left = QVBoxLayout()
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(0)
+        left.addWidget(self.grid, 1)
+        left.addWidget(self.build_tabs())
+        mid.addLayout(left, 1)
+        self.quick = QuickChart(self)
+        mid.addWidget(self.quick)
+        wl.addLayout(mid, 1)
         self.start = ui.StartScreen(
             "Spreadsheets with formulas and charts - XLSX, ODS and CSV",
             [("Blank spreadsheet", "new", self.start_new, True), ("Open …", "open", self.open_dialog, False)],
@@ -101,14 +202,12 @@ class SheetsWindow(QMainWindow):
         self.stack.addWidget(self.start)
         self.stack.addWidget(self.work)
         self.rail = ui.Rail(
-            [("new", "new", "New spreadsheet (Ctrl+N)", self.start_new),
-             ("open", "open", "Open (Ctrl+O)", self.open_dialog),
+            [("open", "open", "Open (Ctrl+O)", self.open_dialog),
              ("save", "save", "Save (Ctrl+S)", self.save),
-             ("export", "export", "Save as / export", self.rail_export),
              ("print", "print", "Print (Ctrl+P)", self.print_sheet),
              None,
-             ("find", "search", "Find and replace (Ctrl+F)", lambda: self.show_find(False)),
-             ("functions", "numbers", "Insert a function", self.insert_function)],
+             self.tb_top,
+             ("export", "export", "Save as / export", self.rail_export)],
             [("settings", "settings", "Settings and help", self.rail_settings)])
         body = QHBoxLayout()
         body.setSpacing(0)
@@ -132,10 +231,12 @@ class SheetsWindow(QMainWindow):
         tb = QToolBar()
         tb.setMovable(False)
         tb.setIconSize(QSize(20, 20))
-        tb.setStyleSheet("QToolBar{background:#F7FAF8; border:0; border-bottom:1px solid #E1DBE6; spacing:1px; padding:2px 6px;}"
-                         "QToolButton{border:1px solid transparent; border-radius:5px; padding:2px; min-width:22px; min-height:22px;}"
-                         "QToolButton:hover{background:#E8E0EF; border-color:#D0C4E1;} QToolButton:checked{background:#FBDCE5; border-color:#A98AC1;}"
-                         "QToolButton::menu-button{width:12px; border-left:0;} QToolButton::menu-indicator{image:none;}")
+        tb.setStyleSheet("/*dg-keep*/ QToolBar{background:transparent; border:none; spacing:4px; padding:0 6px;}"
+                         " QToolButton{padding:4px; border:1px solid rgba(255,255,255,0.16); border-radius:8px; min-width:22px; min-height:22px;}"
+                         " QToolButton:hover{background:rgba(255,255,255,0.08);}"
+                         " QToolButton:checked{background:rgba(255,179,71,0.18); border-color:#FFB347;}"
+                         " QToolButton::menu-button{width:12px; border-left:0;} QToolButton::menu-indicator{image:none;}"
+                         " QToolBar::separator{width:10px;}")
         return tb
 
     def build_actions(self):
@@ -182,6 +283,8 @@ class SheetsWindow(QMainWindow):
         A.a_outline = act(A, "Outline border", lambda: self.borders("outer"), "Ctrl+Shift+7")
         A.a_noborder = act(A, "Remove borders", lambda: self.borders("none"), "Ctrl+Shift+-")
         A.a_saveas12 = act(A, "Save as ...", lambda: self.save(True), "F12")
+        A.a_today = act(A, "Today's date", lambda: self.insert_now("date"), "Ctrl+;")
+        A.a_nowtime = act(A, "Current time", lambda: self.insert_now("time"), "Ctrl+Shift+;")
 
     def build_menu(self):
         mb = self.menuBar()
@@ -229,6 +332,9 @@ class SheetsWindow(QMainWindow):
         self.a_grid.setChecked(True)
         self.a_formulas = vm.addAction("Show formulas", self.toggle_show_formulas)
         self.a_formulas.setCheckable(True)
+        self.a_quick = vm.addAction("Chart panel", self.toggle_quick)
+        self.a_quick.setCheckable(True)
+        self.a_quick.setChecked(True)
         fz = vm.addMenu("Freeze")
         fz.addAction("Top row", lambda: self.freeze(1, 0))
         fz.addAction("First column", lambda: self.freeze(0, 1))
@@ -248,6 +354,10 @@ class SheetsWindow(QMainWindow):
         im.addAction(self.a_chart)
         im.addAction("Note on this cell ...", self.edit_note)
         im.addAction("New sheet", self.add_sheet)
+        im.addSeparator()
+        im.addAction("Today's date\tCtrl+;", lambda: self.insert_now("date"))
+        im.addAction("Current time\tCtrl+Shift+;", lambda: self.insert_now("time"))
+        im.addAction("Hyperlink ...", self.insert_link)
         fo = mb.addMenu("Format")
         fo.addAction(self.a_fmt)
         for a in (self.a_bold, self.a_italic, self.a_under, self.a_strike):
@@ -268,6 +378,9 @@ class SheetsWindow(QMainWindow):
         fo.addAction("Unhide rows and columns", self.unhide_all)
         fo.addSeparator()
         fo.addAction("Conditional formatting ...", self.cf_dialog)
+        self.fill_table_styles(fo.addMenu("Format as table"))
+        self.fill_cell_styles(fo.addMenu("Cell styles"))
+        self.fill_case(fo.addMenu("Change case"))
         dm = mb.addMenu("Data")
         dm.addAction("Sort A to Z", lambda: self.quick_sort(False))
         dm.addAction("Sort Z to A", lambda: self.quick_sort(True))
@@ -278,19 +391,25 @@ class SheetsWindow(QMainWindow):
         dm.addAction("Remove duplicate rows", self.remove_duplicates)
         dm.addAction("Split text into columns ...", self.text_to_columns)
         dm.addAction("Named ranges ...", self.names_dialog)
+        dm.addSeparator()
+        dm.addAction("Fill series ...", self.fill_series)
+        dm.addAction("Goal seek ...", self.goal_seek)
+        dm.addAction("Subtotals ...", self.subtotals)
         hm = mb.addMenu("Help")
         hm.addAction("Function list ...", self.insert_function)
         hm.addAction("Keyboard shortcuts", self.shortcuts_help)
         hm.addAction(f"About {APP_NAME}", self.about)
 
     def build_toolbars(self):
-        t1, t2 = self.tb1, self.tb2
-        t1.addAction(self.a_undo)
-        t1.addAction(self.a_redo)
+        t1, t2, top = self.tb1, self.tb2, self.tb_top
+        top.addAction(self.a_undo)
+        top.addAction(self.a_redo)
+        top.addSeparator()
         t1.addAction(self.a_paintfmt)
         t1.addSeparator()
         self.font_box = QComboBox()
-        self.font_box.setMinimumWidth(130)
+        self.font_box.setMinimumWidth(120)
+        self.font_box.setMaximumWidth(170)
         self.font_box.addItem("Default")
         self.font_box.addItems(sorted(set(QFontDatabase.families())))
         self.font_box.setToolTip("Font")
@@ -347,7 +466,8 @@ class SheetsWindow(QMainWindow):
         t1.addAction(icon("indent"), "Increase indent", lambda: self.apply(lambda s: s._replace(indent=min(15, s.indent + 1)), "Indent"))
         # row 2
         self.fmt_box = QComboBox()
-        self.fmt_box.setMinimumWidth(170)
+        self.fmt_box.setMinimumWidth(120)
+        t1.addSeparator()
         for label, code in FORMATS:
             self.fmt_box.addItem(label.split("  ")[0], code)
         self.fmt_box.addItem("More formats ...", "__more__")
@@ -358,7 +478,7 @@ class SheetsWindow(QMainWindow):
             t2.addAction(icon(ic), tip, lambda code=code: self.apply(lambda s: s._replace(fmt=code), "Number format"))
         t2.addAction(icon("decless"), "Fewer decimals", lambda: self.decimals(-1))
         t2.addAction(icon("decmore"), "More decimals", lambda: self.decimals(1))
-        t2.addSeparator()
+        t2 = top                                   # from here on: the top row
         sm = QToolButton()
         sm.setIcon(icon("sum"))
         sm.setToolTip("AutoSum")
@@ -412,23 +532,31 @@ class SheetsWindow(QMainWindow):
         m.addAction("Clear all", self.grid.clear_all)
         cl.setMenu(m)
         t2.addWidget(cl)
+        t2.addSeparator()
+        self.build_excel_tools(top)
 
     def build_formula_bar(self):
         w = QWidget()
-        w.setStyleSheet("background:#FFFFFF;")
+        w.setObjectName("fbar")
+        w.setStyleSheet("/*dg-keep*/ QWidget#fbar{background:transparent; border-top:1px solid rgba(255,255,255,0.08);"
+                        " border-bottom:1px solid rgba(255,255,255,0.08);}")
         lay = QHBoxLayout(w)
-        lay.setContentsMargins(6, 4, 6, 4)
+        lay.setContentsMargins(10, 4, 10, 4)
         lay.setSpacing(6)
         self.name_box = QLineEdit()
         self.name_box.setFixedWidth(120)
         self.name_box.setToolTip("Name box: type a cell (B7), a range (A1:C9) or a name and press Enter")
-        self.name_box.setStyleSheet("QLineEdit{padding:3px 6px; font-weight:600;}")
+        self.name_box.setFixedWidth(90)
+        self.name_box.setStyleSheet("/*dg-keep*/ QLineEdit{background:transparent; border:none; color:#C9B6DA;"
+                                    " padding:3px 4px; font-weight:600;} QLineEdit:focus{background:#100B26; border-radius:6px;}")
         self.fx_btn = QToolButton()
         self.fx_btn.setDefaultAction(self.a_fx)
         self.fx_btn.setAutoRaise(True)
         self.formula = QLineEdit()
         self.formula.setPlaceholderText("Type a value or a formula, like =SUM(A1:A9)")
-        self.formula.setStyleSheet("QLineEdit{padding:3px 6px;}")
+        self.formula.setStyleSheet("/*dg-keep*/ QLineEdit{background:transparent; border:none; color:#F3EAF7;"
+                                   " padding:3px 4px; font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;}"
+                                   " QLineEdit:focus{background:#100B26; border-radius:6px;}")
         self.hint = QLabel("")
         self.hint.setStyleSheet("color:#8A2150; background:#EFE9F4; border-radius:6px; padding:2px 8px;")
         self.hint.hide()
@@ -450,14 +578,12 @@ class SheetsWindow(QMainWindow):
         self.tabs.setDrawBase(False)
         self.tabs.setContextMenuPolicy(Qt.CustomContextMenu)
         # the same tabs as every Digonto program (outlined, the open one solid), hanging below the sheet
-        self.tabs.setStyleSheet("QTabBar::tab{background:transparent; color:#C9B6DA; padding:5px 16px; margin-right:4px; min-height:18px;"
-                                "border:1px solid rgba(255,255,255,0.20); border-top:0; border-bottom-left-radius:8px; border-bottom-right-radius:8px;}"
-                                "QTabBar::tab:selected{background:#15102F; color:#FFD08A; font-weight:600; border-color:rgba(255,255,255,0.26);}"
-                                "QTabBar::tab:hover:!selected{background:rgba(255,255,255,0.05);}")
+        fr0 = getattr(ui, "_dg_frame", None)
+        if fr0 is not None:
+            fr0.bottom_tabs(self.tabs)
         lay.addWidget(self.tabs, 0, Qt.AlignTop)
         fr = getattr(ui, "_dg_frame", None)
         if fr is not None:
-            fr.snug_tabs(self.tabs)
             add = fr.new_tab_button(self.add_sheet, "Add a sheet", bottom=True)
         else:
             add = QToolButton()
@@ -560,6 +686,9 @@ class SheetsWindow(QMainWindow):
             return
         name = os.path.basename(self.wb.path) if self.wb.path else "Untitled"
         self.setWindowTitle(f"{'* ' if self.wb.dirty else ''}{name} - {APP_NAME}")
+        fr_ = getattr(self, "_dg_frame", None)
+        if fr_ is not None:
+            fr_.set_subtitle(("* " if self.wb.dirty else "") + name)
 
     def rebuild_tabs(self):
         self.tabs.blockSignals(True)
@@ -615,6 +744,8 @@ class SheetsWindow(QMainWindow):
             self.formula.setText(self.wb.edit_text(g.sheet.name, r, c))
         self.update_state()
         self.update_stats()
+        if hasattr(self, "quick"):
+            self.quick.refresh()
 
     def update_state(self):
         g = self.grid
@@ -869,6 +1000,323 @@ class SheetsWindow(QMainWindow):
 
     def sel_cells(self):
         return self.grid.cells_in_selection()
+
+    # ================================================================ more Excel tools
+    def build_excel_tools(self, top):
+        def mbtn(text, tip, filler):
+            b = QToolButton()
+            b.setText(text)
+            b.setToolTip(tip)
+            b.setPopupMode(QToolButton.InstantPopup)
+            m = QMenu(b)
+            filler(m)
+            b.setMenu(m)
+            return b
+        top.addWidget(mbtn("Table", "Format as table", self.fill_table_styles))
+        top.addWidget(mbtn("Styles", "Cell styles", self.fill_cell_styles))
+        top.addWidget(mbtn("Aa", "Change case", self.fill_case))
+
+        def tools(m):
+            m.addAction("Fill series ...", self.fill_series)
+            m.addAction("Goal seek ...", self.goal_seek)
+            m.addAction("Subtotals ...", self.subtotals)
+            m.addSeparator()
+            m.addAction("Remove duplicate rows", self.remove_duplicates)
+            m.addAction("Split text into columns ...", self.text_to_columns)
+            m.addAction("Data validation ...", self.validation_dialog)
+            m.addAction("Named ranges ...", self.names_dialog)
+            m.addSeparator()
+            m.addAction("Today's date (Ctrl+;)", lambda: self.insert_now("date"))
+            m.addAction("Current time (Ctrl+Shift+;)", lambda: self.insert_now("time"))
+            m.addAction("Hyperlink ...", self.insert_link)
+        top.addWidget(mbtn("Tools", "Fill series, goal seek, subtotals, data tools", tools))
+
+    def _styles_by_cell(self, fns, label):
+        """one undo step: {(r, c): fn(Style) -> Style}"""
+        if self.grid.editor is not None:
+            self.grid.commit_edit()
+        wb, sh = self.wb, self.grid.sheet.name
+        s = wb.sheet(sh)
+        ch = {}
+        for (r, c), fn_ in fns.items():
+            cur = s.cells.get((r, c))
+            raw = cur[0] if cur else None
+            st = wb.styles[cur[1]] if cur else DEFAULT
+            ns = fn_(st)
+            if ns != st:
+                ch[(sh, r, c)] = (raw, wb.style_id(ns))
+        if ch:
+            wb.apply(ch, label)
+        self.update_state()
+
+    TABLE_STYLES = {"Dusk": ("#8A2150", "#FFFFFF", "#F6EEF7"), "Blue": ("#2F5597", "#FFFFFF", "#DDEBF7"),
+                    "Green": ("#548235", "#FFFFFF", "#E2EFDA"), "Orange": ("#C55A11", "#FFFFFF", "#FCE4D6"),
+                    "Grey": ("#595959", "#FFFFFF", "#EDEDED")}
+
+    def fill_table_styles(self, m):
+        for name in self.TABLE_STYLES:
+            m.addAction(name, lambda name=name: self.format_table(name))
+        m.addAction("Remove table look", lambda: self.format_table(None))
+
+    def format_table(self, name):
+        g = self.grid
+        r1, c1, r2, c2 = g.sel[-1]
+        if (r1, c1) == (r2, c2):
+            r1, c1, r2, c2 = self.current_region(r1, c1)
+        if r2 >= ROWS - 1 or c2 >= COLS - 1 or (r2 - r1 + 1) * (c2 - c1 + 1) > 200000:
+            QMessageBox.information(self, APP_NAME, "Select the table (header row and data) first.")
+            return
+        fns = {}
+        if name is None:
+            for r in range(r1, r2 + 1):
+                for c in range(c1, c2 + 1):
+                    fns[(r, c)] = lambda s: s._replace(bg=None, color=None, bold=False, bl=None, bt=None, br=None, bb=None)
+            self._styles_by_cell(fns, "Remove table look")
+            return
+        head, head_fg, band = self.TABLE_STYLES[name]
+        line = "#BFBFBF"
+        for r in range(r1, r2 + 1):
+            for c in range(c1, c2 + 1):
+                if r == r1:
+                    fns[(r, c)] = lambda s: s._replace(bg=head, color=head_fg, bold=True, bl=head, bt=head, br=head, bb=head)
+                else:
+                    bg = band if (r - r1) % 2 == 0 else None
+                    fns[(r, c)] = lambda s, bg=bg: s._replace(bg=bg, bl=line, bt=line, br=line, bb=line)
+        self._styles_by_cell(fns, "Format as table")
+
+    CELL_STYLES = {
+        "Good": dict(bg="#C6EFCE", color="#006100"), "Bad": dict(bg="#FFC7CE", color="#9C0006"),
+        "Neutral": dict(bg="#FFEB9C", color="#9C5700"), "Title": dict(size=18.0, bold=True, color="#1F3864"),
+        "Heading 1": dict(size=15.0, bold=True, color="#1F3864", bb="#4472C4"),
+        "Heading 2": dict(size=13.0, bold=True, color="#1F3864", bb="#A9C4EB"),
+        "Total": dict(bold=True, bt="#4472C4", bb="#4472C4"), "Note": dict(bg="#FFFFCC", bl="#B2B2B2", bt="#B2B2B2", br="#B2B2B2", bb="#B2B2B2"),
+        "Input": dict(bg="#FFCC99", color="#3F3F76", bl="#7F7F7F", bt="#7F7F7F", br="#7F7F7F", bb="#7F7F7F"),
+        "Output": dict(bg="#F2F2F2", color="#3F3F3F", bold=True, bl="#3F3F3F", bt="#3F3F3F", br="#3F3F3F", bb="#3F3F3F"),
+        "Calculation": dict(bg="#F2F2F2", color="#FA7D00", bold=True, bl="#7F7F7F", bt="#7F7F7F", br="#7F7F7F", bb="#7F7F7F"),
+        "Warning text": dict(color="#FF0000"), "Normal": dict(bg=None, color=None, bold=False, size=None, bl=None, bt=None, br=None, bb=None),
+    }
+
+    def fill_cell_styles(self, m):
+        for name in self.CELL_STYLES:
+            m.addAction(name, lambda name=name: self.apply(lambda s, kw=self.CELL_STYLES[name]: s._replace(**kw), "Cell style"))
+
+    def fill_case(self, m):
+        m.addAction("UPPERCASE", lambda: self.change_case(str.upper))
+        m.addAction("lowercase", lambda: self.change_case(str.lower))
+        m.addAction("Proper Case", lambda: self.change_case(str.title))
+
+    def change_case(self, fn_):
+        sh = self.grid.sheet
+        items = []
+        for (r, c) in self.sel_cells():
+            cell = sh.cells.get((r, c))
+            if cell and isinstance(cell[0], str) and not cell[0].startswith("="):
+                items.append((r, c, fn_(cell[0])))
+        if items:
+            self.wb.set_values(sh.name, items, "Change case")
+
+    def insert_now(self, what):
+        import datetime
+        r, c = self.grid.cur
+        now = datetime.datetime.now()
+        t = now.strftime("%d.%m.%Y") if what == "date" else now.strftime("%H:%M")
+        self.wb.set_values(self.grid.sheet.name, [(r, c, t)], "Insert " + what)
+        self.sel_changed()
+
+    def insert_link(self):
+        url, ok = QInputDialog.getText(self, "Hyperlink", "Address (https://… or a file):")
+        if not ok or not url.strip():
+            return
+        name, ok = QInputDialog.getText(self, "Hyperlink", "Text to show:", text=url.strip())
+        if not ok:
+            return
+        r, c = self.grid.cur
+        u, n = url.strip().replace('"', '""'), (name or url).strip().replace('"', '""')
+        self.wb.set_values(self.grid.sheet.name, [(r, c, f'=HYPERLINK("{u}","{n}")')], "Hyperlink")
+        self.apply(lambda s: s._replace(color="#0563C1", underline=True), "Hyperlink")
+
+    def fill_series(self):
+        from PySide6.QtWidgets import QDoubleSpinBox, QFormLayout, QDialogButtonBox
+        g = self.grid
+        r1, c1, r2, c2 = g.sel[-1]
+        d = QDialog(self)
+        d.setWindowTitle("Fill series")
+        f = QFormLayout(d)
+        direction = QComboBox()
+        direction.addItems(["Down (columns)", "Right (rows)"])
+        direction.setCurrentIndex(0 if (r2 - r1) >= (c2 - c1) else 1)
+        kind = QComboBox()
+        kind.addItems(["Linear (+ step)", "Growth (× step)", "Date: day", "Date: weekday", "Date: month", "Date: year"])
+        step = QDoubleSpinBox()
+        step.setRange(-1e9, 1e9)
+        step.setDecimals(4)
+        step.setValue(1)
+        stop = QLineEdit()
+        stop.setPlaceholderText("optional stop value")
+        for lab, w in (("Series in", direction), ("Type", kind), ("Step", step), ("Stop at", stop)):
+            f.addRow(lab, w)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(d.accept)
+        bb.rejected.connect(d.reject)
+        f.addRow(bb)
+        if d.exec() != QDialog.Accepted:
+            return
+        sh = g.sheet.name
+        start = self.wb.cell_value(sh, r1, c1)
+        if not isinstance(start, (int, float)) or isinstance(start, bool):
+            QMessageBox.information(self, APP_NAME, "Put the first value (a number or a date) in the first cell.")
+            return
+        down = direction.currentIndex() == 0
+        n = (r2 - r1 + 1) if down else (c2 - c1 + 1)
+        try:
+            lim = float(stop.text()) if stop.text().strip() else None
+        except ValueError:
+            lim = None
+        if n <= 1 and lim is None:
+            n = 10
+        n = min(n if lim is None or n > 1 else 100000, 100000)
+        v, k, st = float(start), kind.currentIndex(), step.value()
+        items = []
+        for i in range(1, n):
+            if k == 0:
+                v = v + st
+            elif k == 1:
+                v = v * st
+            elif k == 2:
+                v = v + st
+            elif k == 3:
+                v = v + 1
+                while F.serial_to_dt(v).weekday() >= 5:
+                    v += 1
+            elif k == 4:
+                v = F.add_months(v, int(st))
+            else:
+                v = F.add_months(v, int(st) * 12)
+            if lim is not None and ((st >= 0 and v > lim) or (st < 0 and v < lim)):
+                break
+            r, c = (r1 + i, c1) if down else (r1, c1 + i)
+            items.append((r, c, f"{v:g}" if k < 2 else None, v))
+        sheet = self.wb.sheet(sh)
+        ch = {}
+        cur0 = sheet.cells.get((r1, c1))
+        sid = cur0[1] if cur0 else 0
+        for r, c, _, val in items:
+            ch[(sh, r, c)] = (val, sid)
+        if ch:
+            self.wb.apply(ch, "Fill series")
+
+    def goal_seek(self):
+        from PySide6.QtWidgets import QFormLayout, QDialogButtonBox
+        g = self.grid
+        d = QDialog(self)
+        d.setWindowTitle("Goal seek")
+        f = QFormLayout(d)
+        set_cell = QLineEdit(F.cell_name(*g.cur))
+        to_val = QLineEdit()
+        by_cell = QLineEdit()
+        by_cell.setPlaceholderText("a cell with a number (not a formula)")
+        for lab, w in (("Set cell (formula)", set_cell), ("To value", to_val), ("By changing cell", by_cell)):
+            f.addRow(lab, w)
+        bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bb.accepted.connect(d.accept)
+        bb.rejected.connect(d.reject)
+        f.addRow(bb)
+        if d.exec() != QDialog.Accepted:
+            return
+        try:
+            sr, sc = F.parse_cell(set_cell.text().strip().upper().replace("$", ""))[:2]
+            cr, cc = F.parse_cell(by_cell.text().strip().upper().replace("$", ""))[:2]
+            target = float(to_val.text().replace(",", "."))
+        except Exception:  # noqa: BLE001
+            QMessageBox.warning(self, APP_NAME, "Check the cells (like B7) and the value.")
+            return
+        res = self.goal_seek_run(sr, sc, target, cr, cc)
+        if res is None:
+            QMessageBox.information(self, APP_NAME, "Goal seek did not find a solution.")
+        elif res is not False:
+            QMessageBox.information(self, APP_NAME, f"Found a solution: {F.cell_name(cr, cc)} = {res:.10g}")
+
+    def goal_seek_run(self, sr, sc, target, cr, cc):
+        sh = self.grid.sheet.name
+        sheet = self.wb.sheet(sh)
+        cell = sheet.cells.get((cr, cc))
+        if cell and isinstance(cell[0], str) and cell[0].startswith("="):
+            QMessageBox.warning(self, APP_NAME, "The changing cell must hold a number, not a formula.")
+            return False
+        sid = cell[1] if cell else 0
+        x0 = float(cell[0]) if cell and isinstance(cell[0], (int, float)) else 0.0
+        snap = dict(sheet.cells)
+
+        def fx(x):
+            sheet.cells[(cr, cc)] = (x, sid)
+            self.wb._cache.clear()
+            v = self.wb.cell_value(sh, sr, sc)
+            if not isinstance(v, (int, float)) or isinstance(v, bool):
+                raise ValueError
+            return v - target
+
+        a, b = x0, x0 + (abs(x0) * 0.1 if x0 else 1.0)
+        found = None
+        try:
+            fa, fb = fx(a), fx(b)
+            for _ in range(200):
+                if abs(fb) < 1e-9:
+                    found = b
+                    break
+                if fb == fa:
+                    b += 1.0
+                    fb = fx(b)
+                    continue
+                a, b, fa = b, b - fb * (b - a) / (fb - fa), fb
+                fb = fx(b)
+        except (ValueError, OverflowError, ZeroDivisionError):
+            found = None
+        sheet.cells.clear()
+        sheet.cells.update(snap)
+        self.wb._cache.clear()
+        if found is None:
+            return None
+        self.wb.apply({(sh, cr, cc): (round(found, 10), sid)}, "Goal seek")
+        return found
+
+    def subtotals(self):
+        """Data > Subtotals: a SUM row after each group (sorted by the first column of the selection)"""
+        g = self.grid
+        r1, c1, r2, c2 = g.sel[-1]
+        if r2 - r1 < 2 or r2 >= ROWS - 1 or c2 >= COLS - 1:
+            QMessageBox.information(self, APP_NAME, "Select the table with its header row (the data sorted by the group column).")
+            return
+        cols = [F.col_name(c) for c in range(c1, c2 + 1)]
+        grp, ok = QInputDialog.getItem(self, "Subtotals", "At each change in column:", cols, 0, False)
+        if not ok:
+            return
+        gc = c1 + cols.index(grp)
+        sh = g.sheet.name
+        rows = list(range(r1 + 1, r2 + 1))
+        groups, start = [], rows[0]
+        for i, r in enumerate(rows):
+            nxt = rows[i + 1] if i + 1 < len(rows) else None
+            if nxt is None or self.wb.cell_value(sh, nxt, gc) != self.wb.cell_value(sh, r, gc):
+                groups.append((start, r))
+                start = nxt
+        num_cols = [c for c in range(c1, c2 + 1) if c != gc and any(
+            isinstance(self.wb.cell_value(sh, r, c), (int, float)) and not isinstance(self.wb.cell_value(sh, r, c), bool) for r in rows)]
+        for a, b in reversed(groups):            # from the bottom, so the row numbers above stay right
+            self.wb.insert(sh, "row", b + 1, 1)
+            label = self.wb.cell_value(sh, a, gc)
+            items = [(b + 1, gc, f"{label} Total")]
+            items += [(b + 1, c, f"=SUBTOTAL(9,{F.col_name(c)}{a + 1}:{F.col_name(c)}{b + 1})") for c in num_cols]
+            self.wb.set_values(sh, items, "Subtotals")
+            self.wb.set_style(sh, [(b + 1, c) for c in range(c1, c2 + 1)], lambda s: s._replace(bold=True), "Subtotals")
+        end = r2 + len(groups) + 1
+        items = [(end, gc, "Grand Total")] + [(end, c, f"=SUBTOTAL(9,{F.col_name(c)}{r1 + 2}:{F.col_name(c)}{end})") for c in num_cols]
+        self.wb.set_values(sh, items, "Subtotals")
+        self.wb.set_style(sh, [(end, c) for c in range(c1, c2 + 1)], lambda s: s._replace(bold=True), "Subtotals")
+        g.reload_axes()
+
+    def toggle_quick(self):
+        self.quick.setVisible(self.a_quick.isChecked())
+        self.quick.refresh()
 
     def apply(self, fn, label="Format"):
         if self.grid.editor is not None:
@@ -1775,12 +2223,14 @@ class SheetsWindow(QMainWindow):
     def show_start(self):
         self.start.refresh()
         self.rail.set_enabled(["save", "export", "print", "find", "functions"], False)
+        self.tb_top.setEnabled(False)
         self.stack.setCurrentWidget(self.start)
         self.statusBar().setVisible(False)
         self.setWindowTitle(APP_NAME)
 
     def show_editor(self):
         self.rail.set_enabled(["save", "export", "print", "find", "functions"], True)
+        self.tb_top.setEnabled(True)
         self.stack.setCurrentWidget(self.work)
         self.statusBar().setVisible(True)
         self.update_title()

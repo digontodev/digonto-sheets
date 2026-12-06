@@ -2061,4 +2061,6 @@ def f_rate(ctx, n, pmt, pv, fv=0.0, typ=0.0, guess=0.1):
     raise NUM
 
 
-CATEGORIES = ["Math", "Statistical", "Logical", "Text", "Lookup", "Date", "Financial", "Information"]
+CATEGORIES = ["Math", "Statistical", "Logical", "Text", "Lookup", "Date", "Financial", "Information", "Engineering"]
+
+from . import morefuncs  # noqa: E402,F401  (more Excel functions)

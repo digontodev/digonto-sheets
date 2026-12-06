@@ -479,7 +479,17 @@ class Grid(QAbstractScrollArea):
                 is_num = isinstance(v, (int, float)) and not isinstance(v, bool)
                 if tw > avail:
                     if is_num and not merged:
-                        text = "#" * max(1, int(avail / max(1.0, fm.horizontalAdvance("#"))))
+                        fit = None
+                        if (st.fmt or "General").lower() == "general":      # like Excel: fewer decimals first
+                            for d in range(9, -1, -1):
+                                t_ = f"{round(v, d):.{d}f}".rstrip("0").rstrip(".") if d else f"{round(v):.0f}"
+                                if fm.horizontalAdvance(t_) <= avail:
+                                    fit = t_
+                                    break
+                            if fit is None:
+                                t_ = f"{v:.2E}".replace("E+0", "E+").replace("E-0", "E-")
+                                fit = t_ if fm.horizontalAdvance(t_) <= avail else None
+                        text = fit or "#" * max(1, int(avail / max(1.0, fm.horizontalAdvance("#"))))
                         tw = fm.horizontalAdvance(text)
                     elif h == "left" and not merged:
                         # overflow into empty cells on the right
