@@ -66,6 +66,7 @@ class CF:
                 elif vals:
                     s = sorted(vals)
                     n = int(float(rule.get("a") or 10)) if k in ("top 10", "bottom 10") else 0
+                    n = max(0, min(n, len(s)))           # fewer numbers than "10": all of them count
                     info["stats"] = {"min": s[0], "max": s[-1], "avg": sum(vals) / len(vals), "cut": (s[-n] if k == "top 10" and n else s[n - 1] if n else None)}
             self.rules.append(info)
 
