@@ -11,6 +11,10 @@ DEFAULT = Style()
 DEFAULT_W, DEFAULT_H = 100, 24
 MAX_SHEET_NAME = 31
 
+# formulas with these functions may return a whole table that "spills" into the empty cells next to them
+DYN_RE = re.compile(r"(?<![A-Za-z0-9_.])(?:_xlfn\.)?(?:FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|LET)\s*\(", re.I)
+MAX_SPILL = 1_000_000
+
 CF_KINDS = ["greater than", "less than", "equal to", "not equal to", "between", "text contains", "is empty", "is not empty", "duplicate values", "top 10", "bottom 10", "above average", "below average"]
 
 
@@ -102,6 +106,9 @@ class Workbook:
         self._cache = {}
         self._stack = set()
         self._extent = {}
+        self._anchors = {}       # sheet -> [(r, c)] formulas that may spill (see DYN_RE)
+        self._spill = {}         # (sheet, r, c) -> value shown in an empty cell, from a spilling formula
+        self._spill_area = {}    # (sheet, r, c) of the formula -> (rows, cols) it spilled into
         self.undo_stack, self.redo_stack = [], []
         self.listeners = []
         self.path = None
@@ -146,6 +153,9 @@ class Workbook:
         self.version += 1
         self._cache.clear()
         self._extent.clear()
+        self._anchors.clear()
+        self._spill.clear()
+        self._spill_area.clear()
         self.dirty = True
         for fn in self.listeners:
             fn(info)
@@ -159,7 +169,77 @@ class Workbook:
             else:
                 e = (max(r for r, _ in s.cells), max(c for _, c in s.cells))
             self._extent[sheet] = e
+            # spilled tables count too (=SUM(D:D) below a =SORT(...) in D1)
+            for (r, c) in self.anchors(sheet):
+                self.cell_value(sheet, r, c)
+                h, w = self._spill_area.get((sheet, r, c), (1, 1))
+                e = (max(e[0], r + h - 1), max(e[1], c + w - 1))
+            self._extent[sheet] = e
         return e
+
+    # ---------------------------------------------------------------- spilling (dynamic arrays)
+    def anchors(self, sheet):
+        a = self._anchors.get(sheet)
+        if a is None:
+            s = self.sheet(sheet)
+            a = [] if s is None else sorted(k for k, cell in s.cells.items()
+                                            if isinstance(cell[0], str) and cell[0].startswith("=")
+                                            and DYN_RE.search(cell[0]))
+            self._anchors[sheet] = a
+        return a
+
+    def spilled_value(self, sheet, r, c):
+        """(True, value) when an empty cell shows part of a spilled table, else (False, None)"""
+        key = (sheet, r, c)
+        if key in self._spill:
+            return True, self._spill[key]
+        for (ar, ac) in self.anchors(sheet):
+            if ar <= r and ac <= c and (sheet, ar, ac) not in self._stack and (sheet, ar, ac) not in self._cache:
+                self.cell_value(sheet, ar, ac)
+                if key in self._spill:
+                    return True, self._spill[key]
+        return False, None
+
+    def spill_cells(self, sheet):
+        """{(r, c): value} of every spilled cell on a sheet (for painting)"""
+        for (r, c) in self.anchors(sheet):
+            self.cell_value(sheet, r, c)
+        return {(r, c): v for (sh, r, c), v in self._spill.items() if sh == sheet}
+
+    def spill_anchor(self, sheet, r, c):
+        """the formula cell a spilled cell comes from, or None"""
+        for (ar, ac) in self.anchors(sheet):
+            h, w = self._spill_area.get((sheet, ar, ac), (1, 1))
+            if ar <= r < ar + h and ac <= c < ac + w and (ar, ac) != (r, c):
+                return ar, ac
+        return None
+
+    def _spill_out(self, s, r, c, raw, arr):
+        """put a table result into the empty cells; the formula cell keeps the top-left value"""
+        h, w = len(arr), max((len(x) for x in arr), default=0)
+        if h == 0 or w == 0:
+            return F.CALC
+        if h * w == 1:
+            return arr[0][0]
+        if h * w > MAX_SPILL or r + h > F.MAXROW or c + w > F.MAXCOL:
+            return F.SPILL
+        for i in range(h):
+            for j in range(w):
+                if (i or j) and (r + i, c + j) in s.cells and s.cells[(r + i, c + j)][0] not in (None, ""):
+                    return F.SPILL        # something is in the way
+                if (i or j) and (s.name, r + i, c + j) in self._spill:
+                    return F.SPILL        # another table is already there
+        for (m1, n1, m2, n2) in s.merges:
+            if m1 <= r + h - 1 and m2 >= r and n1 <= c + w - 1 and n2 >= c:
+                return F.SPILL
+        for i, row in enumerate(arr):
+            for j in range(w):
+                if i or j:
+                    v = row[j] if j < len(row) else F.NA
+                    self._spill[(s.name, r + i, c + j)] = v
+                    self._cache.pop((s.name, r + i, c + j), None)
+        self._spill_area[(s.name, r, c)] = (h, w)
+        return arr[0][0]
 
     def raw(self, sheet, r, c):
         s = self.sheet(sheet) if isinstance(sheet, str) else sheet
@@ -175,8 +255,9 @@ class Workbook:
         if s is None:
             return F.REF
         cell = s.cells.get((r, c))
-        if cell is None:
-            return None
+        if cell is None or cell[0] is None:
+            hit, v = self.spilled_value(s.name, r, c)
+            return v if hit else None
         raw = cell[0]
         if isinstance(raw, str):
             if raw.startswith("=") and len(raw) > 1:
@@ -185,7 +266,12 @@ class Workbook:
                 self._stack.add(key)
                 try:
                     try:
-                        v = F.evaluate(raw, F.Ctx(self, s.name, r, c))
+                        if DYN_RE.search(raw):
+                            v = F.evaluate(raw, F.Ctx(self, s.name, r, c), keep_array=True)
+                            if isinstance(v, list):
+                                v = self._spill_out(s, r, c, raw, v)
+                        else:
+                            v = F.evaluate(raw, F.Ctx(self, s.name, r, c))
                     except RecursionError:
                         if len(self._stack) > 1:
                             raise
@@ -247,7 +333,10 @@ class Workbook:
         s = self.sheet(sheet) if isinstance(sheet, str) else sheet
         cell = s.cells.get((r, c))
         if cell is None:
-            return "", None, DEFAULT
+            hit, v = self.spilled_value(s.name, r, c)
+            if not hit:
+                return "", None, DEFAULT
+            cell = (None, 0)
         st = self.styles[cell[1]]
         v = self.cell_value(s.name, r, c)
         if isinstance(v, F.XErr):

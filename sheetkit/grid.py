@@ -388,6 +388,7 @@ class Grid(QAbstractScrollArea):
                 p.drawLine(clip.left(), y, clip.right(), y)
         has_cf = self.cf.has_rules()
         cells = sh.cells
+        spill = self.wb.spill_cells(sh.name) if self.wb.anchors(sh.name) else {}   # FILTER, SORT ... results
         covered = self._covered
         pad = 3 * z
         for r in rows:
@@ -403,7 +404,7 @@ class Grid(QAbstractScrollArea):
                     continue
                 cell = cells.get((r, c))
                 if cell is None and not has_cf:
-                    if (r, c) not in self._merge_map:
+                    if (r, c) not in self._merge_map and (r, c) not in spill:
                         continue
                 x = self.col_x(c)
                 self._paint_cell(p, r, c, QRectF(x, y, w, h), cell, clip, cols, pad)
@@ -427,6 +428,8 @@ class Grid(QAbstractScrollArea):
             self._merged_painted.add((merged[0], merged[1]))
         if cell is None:
             st, v, text, sid = DEFAULT, None, "", 0
+            if self.wb.anchors(sh.name):
+                text, v, st = wb.display(sh, r, c)          # part of a spilled table
         else:
             raw, sid = cell
             st = wb.styles[sid]
