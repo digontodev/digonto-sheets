@@ -3,12 +3,13 @@
 Updated 19 Dec 2026. Context and rules: [CONTEXT.md](CONTEXT.md).
 
 ## Status
-- Version in `digonto-app.json`: **1.6.10**
-- Newest published release: **v1.6.10 (2026-12-19)**
+- Version in `digonto-app.json`: **1.6.11**
+- Newest published release: **v1.6.11 (2026-12-19)**
 - Builds: Linux amd64 + arm64 (.deb), Windows (.exe), macOS Intel + M chip (.dmg).
 - Shipped in DigontoOS through the apt repo (digonto-os-update).
 
 ## Last changes
+- 1.6.11 (19 Dec): Digonto Logo removed from the shared help texts (Logo was dropped; it lives inside Vector)
 - 1.6.10 (19 Dec): faster – no Python filter on every event any more (menus, dialogs and drop-downs are set up once through the style; the resize arrow filter only while the arrow shows), same look; new FILTER, SORT, SORTBY, UNIQUE, SEQUENCE, RANDARRAY and LET with spilling into the next cells (#SPILL! when something is in the way), saved to .xlsx as array formulas
 - 1d863bd Release 1.6.7: glass rim on windows (4 px, 2 px on small ones), menus and dialogs in our glass
 - 494ed93 Release 1.6.6: no black square around the window, scroll bars 22 px clear of the corners
