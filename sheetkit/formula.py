@@ -27,8 +27,9 @@ class XErr(Exception):
         return hash(self.code)
 
 
-DIV0, VALUE, REF, NAME, NA, NUM, NULL, CIRC = (XErr(c) for c in ("#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#N/A", "#NUM!", "#NULL!", "#CIRC!"))
-ERRORS = {e.code: e for e in (DIV0, VALUE, REF, NAME, NA, NUM, NULL, CIRC)}
+DIV0, VALUE, REF, NAME, NA, NUM, NULL, CIRC, SPILL, CALC = (XErr(c) for c in (
+    "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#N/A", "#NUM!", "#NULL!", "#CIRC!", "#SPILL!", "#CALC!"))
+ERRORS = {e.code: e for e in (DIV0, VALUE, REF, NAME, NA, NUM, NULL, CIRC, SPILL, CALC)}
 
 MAXROW, MAXCOL = 1048576, 16384
 
@@ -61,7 +62,7 @@ TOKEN_RE = re.compile(
     |(?P<str>"(?:[^"]|"")*")
     |(?P<ref>(?:(?P<sh>""" + SHEET + r""")!)?(?:(?P<a>""" + CELL + r""")(?::(?P<b>""" + CELL + r"""))?|(?P<c1>\$?[A-Za-z]{1,3}):(?P<c2>\$?[A-Za-z]{1,3})|(?P<r1>\$?\d+):(?P<r2>\$?\d+)))(?![\w\(\.!])
     |(?P<num>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)
-    |(?P<err>\#(?:DIV/0!|VALUE!|REF!|NAME\?|N/A|NUM!|NULL!|CIRC!))
+    |(?P<err>\#(?:DIV/0!|VALUE!|REF!|NAME\?|N/A|NUM!|NULL!|CIRC!|SPILL!|CALC!))
     |(?P<func>[A-Za-z_][\w\.]*)(?=\()
     |(?P<name>[A-Za-z_][\w\.]*)
     |(?P<op><>|<=|>=|[-+*/^&=<>%])
@@ -203,7 +204,9 @@ class Parser:
                 return lambda ctx: True
             if u == "FALSE":
                 return lambda ctx: False
-            return lambda ctx, t=t: ctx.wb.named_value(t, ctx)
+            node = lambda ctx, t=t, u=u: _let_value(ctx, u) if u in (getattr(ctx, "lets", None) or ()) else ctx.wb.named_value(t, ctx)
+            node.let_name = u                              # LET(name, value, ...) reads the name from here
+            return node
         if k == "brace":
             return self.array()
         raise XErr("#NAME?")
@@ -278,6 +281,8 @@ class Parser:
                     break
         up = name.upper()
         if up.startswith("_XLFN."):
+            up = up[6:]
+        if up.startswith("_XLWS."):
             up = up[6:]
         f = FUNCS.get(up)
         if f is None:
@@ -526,14 +531,55 @@ def compile_formula(src, sheet):
     return f
 
 
-def evaluate(src, ctx):
-    """evaluate a formula string in a context, return a plain value (or XErr)"""
+# newer functions carry a prefix inside .xlsx files (Excel shows them without it)
+XL_PREFIX = {"FILTER": "_xlfn._xlws.FILTER", "SORT": "_xlfn._xlws.SORT", "SORTBY": "_xlfn.SORTBY",
+             "UNIQUE": "_xlfn.UNIQUE", "SEQUENCE": "_xlfn.SEQUENCE", "RANDARRAY": "_xlfn.RANDARRAY",
+             "LET": "_xlfn.LET"}
+
+
+def to_excel_names(src, defined=()):
+    """formula text for an .xlsx file: FILTER -> _xlfn._xlws.FILTER, LET names -> _xlpm.name"""
+    try:
+        toks = tokenize(src)
+    except XErr:
+        return src
+    has_let = any(k == "func" and t.upper() == "LET" for k, t, *_ in toks)
+    defined = {d.upper() for d in defined}
+    out, pos = [], 0
+    for k, t, a, b, m in toks:
+        new = t
+        if k == "func" and t.upper() in XL_PREFIX:
+            new = XL_PREFIX[t.upper()]
+        elif k == "name" and has_let and t.upper() not in ("TRUE", "FALSE") and t.upper() not in defined \
+                and "." not in t:
+            new = "_xlpm." + t
+        out.append(src[pos:a] + new)
+        pos = b
+    return "".join(out) + src[pos:]
+
+
+def from_excel_names(src):
+    """the other way round, when reading an .xlsx file"""
+    src = re.sub(r"(?i)_xlfn\.(?:_xlws\.)?(?=(?:FILTER|SORT|SORTBY|UNIQUE|SEQUENCE|RANDARRAY|LET)\()", "", src)
+    return re.sub(r"(?i)_xlpm\.", "", src)
+
+
+def _let_value(ctx, u):
+    return ctx.lets[u]
+
+
+def evaluate(src, ctx, keep_array=False):
+    """evaluate a formula string in a context, return a plain value (or XErr); keep_array: a table stays a table
+    (list of rows) so the workbook can spill it"""
     CTX.append(ctx)
     try:
         v = compile_formula(src, ctx.sheet)(ctx)
         if isinstance(v, Ref):
             v = deref(v)
         if isinstance(v, list):
+            if keep_array:
+                return [[NUM if isinstance(x, float) and (math.isnan(x) or math.isinf(x)) else x for x in row]
+                        for row in v]
             v = v[0][0] if v and v[0] else None
         if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
             return NUM
@@ -2064,3 +2110,4 @@ def f_rate(ctx, n, pmt, pv, fv=0.0, typ=0.0, guess=0.1):
 CATEGORIES = ["Math", "Statistical", "Logical", "Text", "Lookup", "Date", "Financial", "Information", "Engineering"]
 
 from . import morefuncs  # noqa: E402,F401  (more Excel functions)
+from . import arrayfuncs  # noqa: E402,F401  (FILTER, SORT, UNIQUE, SEQUENCE, LET ... spill into the next cells)

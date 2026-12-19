@@ -9,7 +9,7 @@ from xml.sax.saxutils import escape
 
 from . import formula as F
 from . import xlsxcharts as xcharts
-from .model import DEFAULT, DEFAULT_H, DEFAULT_W, Sheet, Style, Workbook, parse_input
+from .model import DEFAULT, DEFAULT_H, DEFAULT_W, DYN_RE, Sheet, Style, Workbook, parse_input
 
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 RNS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -153,6 +153,7 @@ def read_xlsx(path):
                 if w and c < 2000:
                     sh.colw[c] = int(float(w) * 7 + 5)
         shared_f = {}
+        spills = []              # ranges of spilled tables: their values come back from the formula
         for row in sroot.iter(NS + "row"):
             r = int(row.get("r")) - 1
             if row.get("ht") and row.get("customHeight", "1") not in ("0", "false"):
@@ -178,7 +179,13 @@ def read_xlsx(path):
                             base, br, bc = shared_f[si]
                             ftxt = F.shift_formula("=" + base, rr - br, cc - bc)[1:]
                     if ftxt:
-                        raw = "=" + ftxt
+                        raw = "=" + F.from_excel_names(ftxt)
+                        if f_el.get("t") == "array" and f_el.get("ref") and DYN_RE.search(raw):
+                            a, _, b = f_el.get("ref").partition(":")
+                            if b:
+                                r1, c1, *_ = F.parse_cell(a)
+                                r2, c2, *_ = F.parse_cell(b)
+                                spills.append((r1, c1, r2, c2))
                 if raw is None:
                     if t == "s" and v_el is not None:
                         i = int(v_el.text)
@@ -203,6 +210,14 @@ def read_xlsx(path):
                         raw = None
                 if raw is not None or sid:
                     sh.cells[(rr, cc)] = (raw, sid)
+        for (r1, c1, r2, c2) in spills:
+            for (rr, cc) in [k for k in sh.cells if r1 <= k[0] <= r2 and c1 <= k[1] <= c2 and k != (r1, c1)]:
+                raw, sid = sh.cells[(rr, cc)]
+                if not (isinstance(raw, str) and raw.startswith("=")):
+                    if sid:
+                        sh.cells[(rr, cc)] = (None, sid)
+                    else:
+                        del sh.cells[(rr, cc)]
         for mc in (sroot.find(NS + "mergeCells") or []):
             a, b = mc.get("ref").split(":")
             r1, c1, *_ = F.parse_cell(a)
@@ -366,6 +381,9 @@ def write_xlsx(wb, path, progress=None):
         rows = {}
         for (r, c), cell in sh.cells.items():
             rows.setdefault(r, []).append((c, cell))
+        for (r, c), v in wb.spill_cells(sh.name).items():     # spilled values, saved like an array formula's
+            if (r, c) not in sh.cells:
+                rows.setdefault(r, []).append((c, ("\0spill", v)))
         for r in sorted(set(rows) | set(sh.rowh) | sh.hidden_rows):
             attrs = f' r="{r + 1}"'
             if r in sh.rowh:
@@ -375,8 +393,18 @@ def write_xlsx(wb, path, progress=None):
             out.append(f"<row{attrs}>")
             for c, (raw, sid) in sorted(rows.get(r, [])):
                 ref = F.cell_name(r, c)
-                s_attr = f' s="{xf_for(sid)}"' if sid else ""
-                if raw is None:
+                s_attr = f' s="{xf_for(sid)}"' if sid and raw != "\0spill" else ""
+                if raw == "\0spill":
+                    v = sid
+                    if isinstance(v, bool):
+                        out.append(f'<c r="{ref}" t="b"><v>{int(v)}</v></c>')
+                    elif isinstance(v, (int, float)):
+                        out.append(f'<c r="{ref}"><v>{v!r}</v></c>')
+                    elif isinstance(v, F.XErr):
+                        out.append(f'<c r="{ref}" t="e"><v>{v.code}</v></c>')
+                    elif v is not None:
+                        out.append(f'<c r="{ref}" t="str"><v>{_xml(str(v))}</v></c>')
+                elif raw is None:
                     out.append(f'<c r="{ref}"{s_attr}/>')
                 elif isinstance(raw, bool):
                     out.append(f'<c r="{ref}"{s_attr} t="b"><v>{int(raw)}</v></c>')
@@ -384,17 +412,23 @@ def write_xlsx(wb, path, progress=None):
                     out.append(f'<c r="{ref}"{s_attr}><v>{raw!r}</v></c>')
                 elif raw.startswith("=") and len(raw) > 1:
                     v = wb.cell_value(sh.name, r, c)
-                    f = _xml(raw[1:])
-                    if isinstance(v, F.XErr):
-                        out.append(f'<c r="{ref}"{s_attr} t="e"><f>{f}</f><v>{"#REF!" if v.code == "#CIRC!" else v.code}</v></c>')
-                    elif isinstance(v, bool):
-                        out.append(f'<c r="{ref}"{s_attr} t="b"><f>{f}</f><v>{int(v)}</v></c>')
-                    elif isinstance(v, (int, float)):
-                        out.append(f'<c r="{ref}"{s_attr}><f>{f}</f><v>{v!r}</v></c>')
-                    elif v is None:
-                        out.append(f'<c r="{ref}"{s_attr}><f>{f}</f><v>0</v></c>')
+                    f = _xml(F.to_excel_names(raw[1:], wb.names))
+                    area = wb._spill_area.get((sh.name, r, c))
+                    if area:      # a spilled table: an array formula over its range, so other programs spill it too
+                        rng = F.cell_name(r, c) + ":" + F.cell_name(r + area[0] - 1, c + area[1] - 1)
+                        f_open = f'<f t="array" ref="{rng}">'
                     else:
-                        out.append(f'<c r="{ref}"{s_attr} t="str"><f>{f}</f><v>{_xml(str(v))}</v></c>')
+                        f_open = "<f>"
+                    if isinstance(v, F.XErr):
+                        out.append(f'<c r="{ref}"{s_attr} t="e">{f_open}{f}</f><v>{"#REF!" if v.code == "#CIRC!" else v.code}</v></c>')
+                    elif isinstance(v, bool):
+                        out.append(f'<c r="{ref}"{s_attr} t="b">{f_open}{f}</f><v>{int(v)}</v></c>')
+                    elif isinstance(v, (int, float)):
+                        out.append(f'<c r="{ref}"{s_attr}>{f_open}{f}</f><v>{v!r}</v></c>')
+                    elif v is None:
+                        out.append(f'<c r="{ref}"{s_attr}>{f_open}{f}</f><v>0</v></c>')
+                    else:
+                        out.append(f'<c r="{ref}"{s_attr} t="str">{f_open}{f}</f><v>{_xml(str(v))}</v></c>')
                 else:
                     s = raw[1:] if raw.startswith("'") else raw
                     out.append(f'<c r="{ref}"{s_attr} t="s"><v>{sst(s)}</v></c>')
