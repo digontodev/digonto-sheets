@@ -437,7 +437,9 @@ enum Formula {
             case "TODAY": return .num(today())
             case "NOW":
                 let c = Calendar.current.dateComponents([.hour, .minute, .second], from: Date())
-                return .num(today() + Double((c.hour ?? 0) * 3600 + (c.minute ?? 0) * 60 + (c.second ?? 0)) / 86400)
+                let h: Int = c.hour ?? 0, mi: Int = c.minute ?? 0, sec: Int = c.second ?? 0
+                let secs = Double(h * 3600 + mi * 60 + sec)
+                return .num(today() + secs / 86400)
             case "DATE": return serial(Int(try d(0)), Int(try d(1)), Int(try d(2))).map { .num($0) } ?? .err("#NUM!")
             case "YEAR": return .num(Double(ymd(try d(0)).0))
             case "MONTH": return .num(Double(ymd(try d(0)).1))

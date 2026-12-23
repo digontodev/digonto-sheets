@@ -148,12 +148,22 @@ enum Xlsx {
         }
         var stylesXml = head + "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
         if !custom.isEmpty { stylesXml += "<numFmts count=\"\(custom.count)\">" + custom.map { "<numFmt numFmtId=\"\($0.1)\" formatCode=\"\(esc($0.0))\"/>" }.joined() + "</numFmts>" }
-        stylesXml += "<fonts count=\"\(fonts.count)\">" + fonts.map { f in
-            "<font>" + (f.bold ? "<b/>" : "") + (f.italic ? "<i/>" : "") + "<sz val=\"11\"/>" + (f.color.isEmpty ? "" : "<color rgb=\"FF\(f.color)\"/>") + "<name val=\"Calibri\"/></font>"
-        }.joined() + "</fonts>"
-        stylesXml += "<fills count=\"\(fills.count)\">" + fills.map { f in
-            f == "none" || f == "gray125" ? "<fill><patternFill patternType=\"\(f)\"/></fill>" : "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF\(f)\"/><bgColor indexed=\"64\"/></patternFill></fill>"
-        }.joined() + "</fills>"
+        stylesXml += "<fonts count=\"\(fonts.count)\">"
+        for f in fonts {
+            var x = "<font>"
+            if f.bold { x += "<b/>" }
+            if f.italic { x += "<i/>" }
+            x += "<sz val=\"11\"/>"
+            if !f.color.isEmpty { x += "<color rgb=\"FF\(f.color)\"/>" }
+            stylesXml += x + "<name val=\"Calibri\"/></font>"
+        }
+        stylesXml += "</fonts>"
+        stylesXml += "<fills count=\"\(fills.count)\">"
+        for f in fills {
+            if f == "none" || f == "gray125" { stylesXml += "<fill><patternFill patternType=\"\(f)\"/></fill>" }
+            else { stylesXml += "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF\(f)\"/><bgColor indexed=\"64\"/></patternFill></fill>" }
+        }
+        stylesXml += "</fills>"
         stylesXml += "<borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>"
         stylesXml += "<cellXfs count=\"\(xfs.count)\">" + xfs.joined() + "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>"
 
@@ -162,11 +172,12 @@ enum Xlsx {
         let wbRels = head + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
             book.sheets.indices.map { "<Relationship Id=\"rId\($0 + 1)\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet\($0 + 1).xml\"/>" }.joined() +
             "<Relationship Id=\"rIdS\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/></Relationships>"
-        let types = head + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
-            "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
-            "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
-            "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>" +
-            book.sheets.indices.map { "<Override PartName=\"/xl/worksheets/sheet\($0 + 1).xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" }.joined() + "</Types>"
+        var types = head + "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+        types += "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+        types += "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+        types += "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
+        for i in book.sheets.indices { types += "<Override PartName=\"/xl/worksheets/sheet\(i + 1).xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" }
+        types += "</Types>"
         let rootRels = head + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"
         var files: [(String, Data)] = [("[Content_Types].xml", Data(types.utf8)), ("_rels/.rels", Data(rootRels.utf8)), ("xl/workbook.xml", Data(workbook.utf8)),
                                        ("xl/_rels/workbook.xml.rels", Data(wbRels.utf8)), ("xl/styles.xml", Data(stylesXml.utf8))]
