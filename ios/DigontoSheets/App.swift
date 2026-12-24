@@ -287,38 +287,46 @@ struct BookView: View {
     @State private var shareURL: URL?
     @State private var extend = false
 
+    private var main: some View {
+        VStack(spacing: 0) {
+            formulaBar
+            GridWrap(grid: doc.grid)
+            tools
+            tabs
+        }
+        .background(Dg.paper)
+        .navigationTitle((doc.dirty ? "• " : "") + name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Close") { commitIfEditing(); if doc.dirty { confirmClose = true } else { dismiss() } } }
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Save") { save(to: target) }
+                Menu {
+                    Button("Save as Excel (.xlsx)") { saveAs("xlsx") }
+                    Button("Save as CSV (this sheet)") { saveAs("csv") }
+                    Button("Share") { share() }
+                } label: { Image(systemName: "ellipsis.circle") }
+            }
+        }
+        .task { load() }
+    }
+
+    private var withDialogs: some View {
+        main
+        .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
+        .confirmationDialog("Save changes?", isPresented: $confirmClose, titleVisibility: .visible) {
+            Button("Save") { if save(to: target) { dismiss() } }
+            Button("Don't save", role: .destructive) { dismiss() }
+        }
+        .confirmationDialog("Sort by column \(Formula.colName(doc.grid.selC))", isPresented: $askSort, titleVisibility: .visible) {
+            Button("A → Z / 1 → 9") { message = doc.sort(ascending: true) }
+            Button("Z → A / 9 → 1") { message = doc.sort(ascending: false) }
+        }
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                formulaBar
-                GridWrap(grid: doc.grid)
-                tools
-                tabs
-            }
-            .background(Dg.paper)
-            .navigationTitle((doc.dirty ? "• " : "") + name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { commitIfEditing(); if doc.dirty { confirmClose = true } else { dismiss() } } }
-                ToolbarItemGroup(placement: .primaryAction) {
-                    Button("Save") { save(to: target) }
-                    Menu {
-                        Button("Save as Excel (.xlsx)") { saveAs("xlsx") }
-                        Button("Save as CSV (this sheet)") { saveAs("csv") }
-                        Button("Share") { share() }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                }
-            }
-            .task { load() }
-            .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} }
-            .confirmationDialog("Save changes?", isPresented: $confirmClose, titleVisibility: .visible) {
-                Button("Save") { if save(to: target) { dismiss() } }
-                Button("Don't save", role: .destructive) { dismiss() }
-            }
-            .confirmationDialog("Sort by column \(Formula.colName(doc.grid.selC))", isPresented: $askSort, titleVisibility: .visible) {
-                Button("A → Z / 1 → 9") { message = doc.sort(ascending: true) }
-                Button("Z → A / 9 → 1") { message = doc.sort(ascending: false) }
-            }
+            withDialogs
             .alert("Rename sheet", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                 TextField("Name", text: $newName)
                 Button("OK") {
