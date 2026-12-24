@@ -63,7 +63,7 @@ class BookActivity : AppCompatActivity() {
         root.addView(bar)
 
         // formula bar
-        val fb = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Color.WHITE) }
+        val fb = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(6), dp(8), dp(6)); setBackgroundColor(Dg.CARD) }
         ref = TextView(this).apply { textSize = 14f; setTextColor(Dg.WINE); setTypeface(typeface, android.graphics.Typeface.BOLD); minWidth = dp(54); gravity = Gravity.CENTER }
         fb.addView(ref)
         input = EditText(this).apply {
@@ -163,7 +163,7 @@ class BookActivity : AppCompatActivity() {
         b("Clear") { snapshot(); eachSelected { r, c -> sheet.cells.remove(Sheet.key(r, c)) }; changed(); showCell() }
         return HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Dg.NIGHT, Dg.PLUM, Dg.WINE))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Dg.NIGHT, Dg.PLUM, Dg.WINE_FIXED))
             addView(row)
         }
     }
