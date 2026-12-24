@@ -3,6 +3,8 @@
 
     <!-- Digonto Sheets has no internet permission at all: spreadsheets stay on the phone -->
     <application
+        android:enableOnBackInvokedCallback="false"
+        android:name=".DgApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
