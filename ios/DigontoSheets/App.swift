@@ -1,20 +1,29 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 // Digonto Sheets for iPhone and iPad: the same workbooks as the computer and Android apps (.xlsx, .ods, .csv),
 // formulas, formats, colours, sort, fill down, several sheets. No account, nothing leaves the phone.
 
 enum Dg {
+    /// cards and bars: white in light mode, dark plum in dark mode
+    static let card = dyn(0xFFFFFF, 0x221A36)
+    static let wineFixed = Color(red: 0x8A / 255, green: 0x21 / 255, blue: 0x50 / 255)
+    /// a colour that follows the device: light-mode value, dark-mode value
+    static func dyn(_ light: UInt32, _ dark: UInt32) -> Color {
+        func c(_ v: UInt32) -> UIColor { UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? c(dark) : c(light) })
+    }
     static let night = Color(red: 0x1D / 255, green: 0x15 / 255, blue: 0x48 / 255)
     static let plum = Color(red: 0x4A / 255, green: 0x1F / 255, blue: 0x6E / 255)
-    static let wine = Color(red: 0x8A / 255, green: 0x21 / 255, blue: 0x50 / 255)
-    static let ink = Color(red: 0x1B / 255, green: 0x10 / 255, blue: 0x40 / 255)
-    static let soft = Color(red: 0x8A / 255, green: 0x7F / 255, blue: 0xA6 / 255)
-    static let paper = Color(red: 0xF6 / 255, green: 0xF2 / 255, blue: 0xFA / 255)
+    static let wine = dyn(0x8A2150, 0xFF8FA8)      // text/icons: wine in light, soft rose in dark
+    static let ink = dyn(0x1B1040, 0xF3EEFA)
+    static let soft = dyn(0x8A7FA6, 0xA99FC4)
+    static let paper = dyn(0xF6F2FA, 0x2B2240)
     static let rose = Color(red: 1, green: 0x6F / 255, blue: 0x8E / 255)
     static let amber = Color(red: 1, green: 0xB0 / 255, blue: 0x5A / 255)
-    static let deep = Color(red: 0x2A / 255, green: 0x12 / 255, blue: 0x41 / 255)
-    static let dusk = LinearGradient(colors: [night, plum, wine], startPoint: .topLeading, endPoint: .bottomTrailing)
+    static let deep = dyn(0x2A1241, 0xFFFFFF)
+    static let dusk = LinearGradient(colors: [night, plum, wineFixed], startPoint: .topLeading, endPoint: .bottomTrailing)
     static let main = LinearGradient(colors: [rose, amber], startPoint: .leading, endPoint: .trailing)
 }
 
@@ -129,6 +138,25 @@ final class Doc: ObservableObject {
     func changed() {
         book.recalc(); grid.redraw()
         dirty = true; tick += 1
+    }
+
+    /// a short explanation when the selected cell shows an error
+    var hint: String? {
+        guard let c = sheet.get(grid.selR, grid.selC), c.isFormula, case .err(let code) = c.value else { return nil }
+        let me = Formula.cellName(grid.selR, grid.selC)
+        let refs = c.input.uppercased().replacingOccurrences(of: "$", with: "")
+        if refs.range(of: "(^|[^A-Z0-9])\(me)([^0-9]|$)", options: .regularExpression) != nil {
+            return "This formula uses its own cell \(me). Pick other cells."
+        }
+        switch code {
+        case "#ERROR!": return "Can't read this formula. Use : for a range (E1:E6) and ; or , between values."
+        case "#REF!": return "A cell here refers back to itself, or a sheet is missing."
+        case "#NAME?": return "Unknown function or name."
+        case "#DIV/0!": return "Division by zero."
+        case "#VALUE!": return "Text where a number is needed."
+        case "#N/A": return "Value not found."
+        default: return nil
+        }
     }
 
     func commit(down: Bool) {
@@ -356,6 +384,7 @@ struct BookView: View {
         HStack(spacing: 8) {
             Text(doc.refText).font(.subheadline.bold()).foregroundStyle(Dg.wine).frame(minWidth: 54)
             TextField("Type a value or =formula", text: $doc.input)
+                .foregroundStyle(Dg.ink)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($editing)
                 .submitLabel(.done)
@@ -365,7 +394,16 @@ struct BookView: View {
             Button { doc.commit(down: false); editing = false } label: { Image(systemName: "checkmark").font(.title3.bold()).foregroundStyle(Dg.wine) }
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
-        .background(Color.white)
+        .background(Dg.card)
+        .overlay(alignment: .bottomLeading) {
+            if let h = doc.hint {
+                Text(h).font(.caption).foregroundStyle(Dg.wine)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Capsule().fill(Dg.paper))
+                    .offset(x: 70, y: 22)
+            }
+        }
+        .zIndex(1)
     }
 
     private var tools: some View {
@@ -428,7 +466,7 @@ struct BookView: View {
             .padding(.horizontal, 6).padding(.vertical, 4)
             .id(doc.tick)
         }
-        .background(Color(red: 0xEC / 255, green: 0xE6 / 255, blue: 0xF3 / 255))
+        .background(Dg.dyn(0xECE6F3, 0x2B2240))
     }
 
     private func tb(_ icon: String, _ go: @escaping () -> Void) -> some View {
