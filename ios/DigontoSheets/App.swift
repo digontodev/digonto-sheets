@@ -73,7 +73,7 @@ struct HomeView: View {
             List {
                 Section {
                     Button { opened = Opened(url: nil) } label: {
-                        Text("New spreadsheet").font(.headline).foregroundStyle(Dg.deep).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        Text("New spreadsheet").font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12)
                             .background(RoundedRectangle(cornerRadius: 14).fill(Dg.main))
                     }.listRowBackground(Color.clear)
                     Button("Open…") { importing = true }.frame(maxWidth: .infinity)
