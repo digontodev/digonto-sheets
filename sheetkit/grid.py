@@ -1,4 +1,10 @@
 """The spreadsheet grid: a scroll area that paints its own cells (fast, frozen panes, merged cells, zoom, overflow text)."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import json
 import math
 import re
@@ -1331,7 +1337,7 @@ class Grid(QAbstractScrollArea):
             a.setChecked(it == cur)
             a.triggered.connect(lambda checked=False, it=it: self.wb.set_values(self.sheet.name, [(r, c, it)], "Choose from list"))
         if not items:
-            menu.addAction("(the list is empty)").setEnabled(False)
+            menu.addAction(_t("(the list is empty)")).setEnabled(False)
         cr = self.cell_rect(r, c)
         menu.exec(self.viewport().mapToGlobal(QPoint(int(cr.left()), int(cr.bottom()))))
         self.viewport().update()

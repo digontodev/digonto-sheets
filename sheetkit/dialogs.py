@@ -1,4 +1,10 @@
 """Dialogs for Digonto Sheets."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPixmap, QPainter
 from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QFrame, QGridLayout,
@@ -44,7 +50,7 @@ class ColorButton(QToolButton):
         act.setDefaultWidget(w)
         self.menu_.addAction(none_label, lambda: self._pick(None))
         self.menu_.addAction(act)
-        self.menu_.addAction("More colours ...", self._more)
+        self.menu_.addAction(_t("More colours ..."), self._more)
         self.clicked.connect(lambda: self.picked.emit(self.color))
         self.refresh()
 
@@ -78,12 +84,12 @@ class ColorButton(QToolButton):
 class InsertFunction(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Insert function")
+        self.setWindowTitle(_t("Insert function"))
         self.resize(560, 440)
         lay = QVBoxLayout(self)
         top = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Search a function ... (sum, lookup, date, text)")
+        self.search.setPlaceholderText(_t("Search a function ... (sum, lookup, date, text)"))
         self.cat = QComboBox()
         self.cat.addItem("All")
         self.cat.addItems(F.CATEGORIES)
@@ -133,17 +139,17 @@ class InsertFunction(QDialog):
 class FindReplace(QDialog):
     def __init__(self, parent, replace=False):
         super().__init__(parent)
-        self.setWindowTitle("Find and replace")
+        self.setWindowTitle(_t("Find and replace"))
         self.setWindowFlag(Qt.Tool, True)
         lay = QFormLayout(self)
         self.find = QLineEdit()
         self.repl = QLineEdit()
         lay.addRow("Find", self.find)
         lay.addRow("Replace with", self.repl)
-        self.case = QCheckBox("Match case")
-        self.whole = QCheckBox("Match entire cell")
-        self.formulas = QCheckBox("Look in formulas")
-        self.allsheets = QCheckBox("All sheets")
+        self.case = QCheckBox(_t("Match case"))
+        self.whole = QCheckBox(_t("Match entire cell"))
+        self.formulas = QCheckBox(_t("Look in formulas"))
+        self.allsheets = QCheckBox(_t("All sheets"))
         row = QHBoxLayout()
         for w in (self.case, self.whole, self.formulas, self.allsheets):
             row.addWidget(w)
@@ -151,10 +157,10 @@ class FindReplace(QDialog):
         self.info = QLabel("")
         lay.addRow(self.info)
         btns = QHBoxLayout()
-        self.b_next = QPushButton("Find next")
-        self.b_prev = QPushButton("Previous")
-        self.b_repl = QPushButton("Replace")
-        self.b_all = QPushButton("Replace all")
+        self.b_next = QPushButton(_t("Find next"))
+        self.b_prev = QPushButton(_t("Previous"))
+        self.b_repl = QPushButton(_t("Replace"))
+        self.b_all = QPushButton(_t("Replace all"))
         for b in (self.b_prev, self.b_next, self.b_repl, self.b_all):
             btns.addWidget(b)
         lay.addRow(btns)
@@ -164,16 +170,16 @@ class FindReplace(QDialog):
 class SortDialog(QDialog):
     def __init__(self, parent, headers, has_header):
         super().__init__(parent)
-        self.setWindowTitle("Sort range")
+        self.setWindowTitle(_t("Sort range"))
         lay = QVBoxLayout(self)
-        self.hdr = QCheckBox("Data has a header row")
+        self.hdr = QCheckBox(_t("Data has a header row"))
         self.hdr.setChecked(has_header)
         lay.addWidget(self.hdr)
         self.rows = []
         grid = QGridLayout()
         self.headers = headers
         for i in range(3):
-            lbl = QLabel("Sort by" if i == 0 else "Then by")
+            lbl = QLabel(_t("Sort by") if i == 0 else "Then by")
             cb = QComboBox()
             order = QComboBox()
             order.addItems(["A to Z (smallest first)", "Z to A (largest first)"])
@@ -211,7 +217,7 @@ class CFDialog(QDialog):
 
     def __init__(self, parent, rng_text, rules):
         super().__init__(parent)
-        self.setWindowTitle("Conditional formatting")
+        self.setWindowTitle(_t("Conditional formatting"))
         self.resize(520, 420)
         self.rules = [dict(r) for r in rules]
         lay = QVBoxLayout(self)
@@ -233,16 +239,16 @@ class CFDialog(QDialog):
                         ("Bold white on green", "#FFFFFF", "#C2395C")]
         for t, _, _ in self.presets:
             self.preset.addItem(t)
-        row.addWidget(QLabel("Format"))
+        row.addWidget(QLabel(_t("Format")))
         row.addWidget(self.preset, 1)
         lay.addLayout(row)
-        add = QPushButton("Add rule")
+        add = QPushButton(_t("Add rule"))
         add.clicked.connect(self.add_rule)
         lay.addWidget(add)
-        lay.addWidget(QLabel("Rules on this sheet:"))
+        lay.addWidget(QLabel(_t("Rules on this sheet:")))
         self.lst = QListWidget()
         lay.addWidget(self.lst, 1)
-        dl = QPushButton("Delete selected rule")
+        dl = QPushButton(_t("Delete selected rule"))
         dl.clicked.connect(self.del_rule)
         lay.addWidget(dl)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -257,7 +263,7 @@ class CFDialog(QDialog):
         self.a.setEnabled(k in ("greater than", "less than", "equal to", "not equal to", "between", "text contains", "top 10", "bottom 10"))
         self.b.setEnabled(k == "between")
         self.preset.setEnabled(k not in ("color scale", "data bars"))
-        self.a.setPlaceholderText("how many (default 10)" if "10" in k else "")
+        self.a.setPlaceholderText(_t("how many (default 10)") if "10" in k else "")
 
     def add_rule(self):
         k = self.kind.currentText()
@@ -287,7 +293,7 @@ class CFDialog(QDialog):
 class ChartDialog(QDialog):
     def __init__(self, parent, ch, sheet_name):
         super().__init__(parent)
-        self.setWindowTitle("Chart")
+        self.setWindowTitle(_t("Chart"))
         self.ch = ch
         lay = QFormLayout(self)
         from .charts import KINDS
@@ -297,11 +303,11 @@ class ChartDialog(QDialog):
         self.kind.setCurrentIndex([k for k, _ in KINDS].index(ch["kind"]))
         self.rng = QLineEdit(ch["range"])
         self.title = QLineEdit(ch.get("title", ""))
-        self.by_rows = QCheckBox("Series are in rows")
+        self.by_rows = QCheckBox(_t("Series are in rows"))
         self.by_rows.setChecked(bool(ch.get("by_rows")))
-        self.stacked = QCheckBox("Stacked")
+        self.stacked = QCheckBox(_t("Stacked"))
         self.stacked.setChecked(bool(ch.get("stacked")))
-        self.legend = QCheckBox("Show legend")
+        self.legend = QCheckBox(_t("Show legend"))
         self.legend.setChecked(ch.get("legend", True))
         lay.addRow("Type", self.kind)
         lay.addRow("Data range", self.rng)
@@ -324,7 +330,7 @@ class FormatCells(QDialog):
 
     def __init__(self, parent, style, sample):
         super().__init__(parent)
-        self.setWindowTitle("Format cells")
+        self.setWindowTitle(_t("Format cells"))
         self.resize(500, 460)
         self.st = style
         self.sample = sample
@@ -341,12 +347,12 @@ class FormatCells(QDialog):
             self.fmt_list.addItem(it)
         nl.addWidget(self.fmt_list, 1)
         self.code = QLineEdit(style.fmt)
-        nl.addWidget(QLabel("Format code (like Excel):"))
+        nl.addWidget(QLabel(_t("Format code (like Excel):")))
         nl.addWidget(self.code)
         self.preview = QLabel("")
         self.preview.setStyleSheet("background:#EAF4EF; padding:6px; border-radius:6px;")
         nl.addWidget(self.preview)
-        tabs.addTab(w, "Number")
+        tabs.addTab(w, _t("Number"))
         self.fmt_list.currentItemChanged.connect(lambda it: it and self.code.setText(it.data(Qt.UserRole)))
         self.code.textChanged.connect(self.upd)
         for i in range(self.fmt_list.count()):
@@ -362,7 +368,7 @@ class FormatCells(QDialog):
         self.v = QComboBox()
         self.v.addItems(["Bottom", "Middle", "Top"])
         self.v.setCurrentIndex({None: 0, "bottom": 0, "middle": 1, "top": 2}.get(style.v, 0))
-        self.wrap = QCheckBox("Wrap text")
+        self.wrap = QCheckBox(_t("Wrap text"))
         self.wrap.setChecked(style.wrap)
         self.indent = QSpinBox()
         self.indent.setRange(0, 15)
@@ -371,7 +377,7 @@ class FormatCells(QDialog):
         al.addRow("Vertical", self.v)
         al.addRow(self.wrap)
         al.addRow("Indent", self.indent)
-        tabs.addTab(w, "Alignment")
+        tabs.addTab(w, _t("Alignment"))
         # font
         w = QWidget()
         fl = QFormLayout(w)
@@ -393,7 +399,7 @@ class FormatCells(QDialog):
         for cb in (self.bold, self.italic, self.under, self.strike):
             fl.addRow(cb)
         fl.addRow("Colour", self.fg)
-        tabs.addTab(w, "Font")
+        tabs.addTab(w, _t("Font"))
         # border + fill
         w = QWidget()
         bl = QFormLayout(w)
@@ -407,7 +413,7 @@ class FormatCells(QDialog):
         bl.addRow("Border colour", self.bcol)
         self.bg = ColorButton("fill", "Fill colour", style.bg, "No fill")
         bl.addRow("Fill colour", self.bg)
-        tabs.addTab(w, "Border and fill")
+        tabs.addTab(w, _t("Border and fill"))
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
@@ -415,9 +421,9 @@ class FormatCells(QDialog):
 
     def upd(self):
         try:
-            self.preview.setText("Preview:  " + format_value(self.sample if self.sample is not None else 1234.5, self.code.text() or "General"))
+            self.preview.setText(_t("Preview:  ") + format_value(self.sample if self.sample is not None else 1234.5, self.code.text() or "General"))
         except Exception:
-            self.preview.setText("Preview:  ?")
+            self.preview.setText(_t("Preview:  ?"))
 
     def result(self):
         col = self.bcol.color or "#000000"
@@ -433,7 +439,7 @@ class FormatCells(QDialog):
 class TextToColumns(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setWindowTitle("Split text into columns")
+        self.setWindowTitle(_t("Split text into columns"))
         lay = QFormLayout(self)
         self.delim = QComboBox()
         self.delim.addItems(["Comma", "Semicolon", "Tab", "Space", "Custom"])
@@ -453,7 +459,7 @@ class TextToColumns(QDialog):
 class NamesDialog(QDialog):
     def __init__(self, parent, names, current_ref):
         super().__init__(parent)
-        self.setWindowTitle("Named ranges")
+        self.setWindowTitle(_t("Named ranges"))
         self.names = dict(names)
         lay = QVBoxLayout(self)
         self.lst = QListWidget()
@@ -465,8 +471,8 @@ class NamesDialog(QDialog):
         form.addRow("Refers to", self.ref)
         lay.addLayout(form)
         row = QHBoxLayout()
-        add = QPushButton("Add / update")
-        rem = QPushButton("Delete")
+        add = QPushButton(_t("Add / update"))
+        rem = QPushButton(_t("Delete"))
         row.addWidget(add)
         row.addWidget(rem)
         lay.addLayout(row)
@@ -504,7 +510,7 @@ class ValidationDialog(QDialog):
         super().__init__(parent)
         from . import validation as V
         self.V = V
-        self.setWindowTitle("Data validation")
+        self.setWindowTitle(_t("Data validation"))
         self.resize(520, 460)
         self.cleared = False
         self.rule = dict(rule) if rule else V.new_rule(rng_text)
@@ -526,24 +532,24 @@ class ValidationDialog(QDialog):
         for o in V.OPS:
             self.op.addItem(V.OP_LABEL[o], o)
         self.op.setCurrentIndex(V.OPS.index(self.rule.get("op", "between")))
-        self.lbl_op = QLabel("Data")
+        self.lbl_op = QLabel(_t("Data"))
         f.addRow(self.lbl_op, self.op)
         self.a = QLineEdit(str(self.rule.get("a", "")))
         self.b = QLineEdit(str(self.rule.get("b", "")))
-        self.lbl_a, self.lbl_b = QLabel("Minimum / value"), QLabel("Maximum")
+        self.lbl_a, self.lbl_b = QLabel(_t("Minimum / value")), QLabel(_t("Maximum"))
         f.addRow(self.lbl_a, self.a)
         f.addRow(self.lbl_b, self.b)
         self.src = QLineEdit(str(self.rule.get("list", "")))
-        self.src.setPlaceholderText("Yes,No,Maybe   or   =A1:A10   or   =Lists!$A$1:$A$5")
-        self.lbl_src = QLabel("Source")
+        self.src.setPlaceholderText(_t("Yes,No,Maybe   or   =A1:A10   or   =Lists!$A$1:$A$5"))
+        self.lbl_src = QLabel(_t("Source"))
         f.addRow(self.lbl_src, self.src)
-        self.blank = QCheckBox("Ignore blank")
+        self.blank = QCheckBox(_t("Ignore blank"))
         self.blank.setChecked(self.rule.get("blank", True))
-        self.drop = QCheckBox("In-cell dropdown (list)")
+        self.drop = QCheckBox(_t("In-cell dropdown (list)"))
         self.drop.setChecked(self.rule.get("dropdown", True))
         f.addRow(self.blank)
         f.addRow(self.drop)
-        tabs.addTab(t1, "Criteria")
+        tabs.addTab(t1, _t("Criteria"))
         # --- input message
         t2 = QWidget()
         f2 = QFormLayout(t2)
@@ -551,7 +557,7 @@ class ValidationDialog(QDialog):
         self.in_msg = QPlainTextEdit(self.rule.get("in_msg", ""))
         f2.addRow("Title", self.in_title)
         f2.addRow("Message shown when the cell is selected", self.in_msg)
-        tabs.addTab(t2, "Input message")
+        tabs.addTab(t2, _t("Input message"))
         # --- error alert
         t3 = QWidget()
         f3 = QFormLayout(t3)
@@ -564,9 +570,9 @@ class ValidationDialog(QDialog):
         f3.addRow("Style", self.style)
         f3.addRow("Title", self.title)
         f3.addRow("Message", self.msg)
-        tabs.addTab(t3, "Error alert")
+        tabs.addTab(t3, _t("Error alert"))
         row = QHBoxLayout()
-        clr = QPushButton("Remove validation")
+        clr = QPushButton(_t("Remove validation"))
         clr.clicked.connect(self.clear_all)
         row.addWidget(clr)
         row.addStretch()
@@ -588,7 +594,7 @@ class ValidationDialog(QDialog):
         between = num and op in ("between", "notBetween")
         self.a.setVisible(num or k == "custom")
         self.lbl_a.setVisible(num or k == "custom")
-        self.lbl_a.setText("Formula (true = allowed)" if k == "custom" else ("Minimum" if between else "Value"))
+        self.lbl_a.setText(_t("Formula (true = allowed)") if k == "custom" else ("Minimum" if between else "Value"))
         self.b.setVisible(between)
         self.lbl_b.setVisible(between)
         self.src.setVisible(k == "list")
