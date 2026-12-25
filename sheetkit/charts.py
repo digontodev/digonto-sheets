@@ -1,4 +1,10 @@
 """Charts that float over the grid (column, bar, line, area, pie, scatter) and follow the data."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import math
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt, Signal
@@ -412,17 +418,17 @@ class ChartWidget(QWidget):
 
     def menu(self, pos):
         m = QMenu(self)
-        m.addAction("Edit chart ...", lambda: self.edit_requested.emit(self))
-        tm = m.addMenu("Chart type")
+        m.addAction(_t("Edit chart ..."), lambda: self.edit_requested.emit(self))
+        tm = m.addMenu(_t("Chart type"))
         for k, label in KINDS:
             tm.addAction(label, lambda k=k: (self.ch.update(kind=k), self.update(), self.changed.emit()))
-        m.addAction("Save as picture ...", self.save_png)
-        m.addAction("Copy picture", lambda: QApplication.clipboard().setImage(self.to_image()))
+        m.addAction(_t("Save as picture ..."), self.save_png)
+        m.addAction(_t("Copy picture"), lambda: QApplication.clipboard().setImage(self.to_image()))
         m.addSeparator()
-        m.addAction("Delete chart", lambda: self.delete_requested.emit(self))
+        m.addAction(_t("Delete chart"), lambda: self.delete_requested.emit(self))
         m.exec(pos)
 
     def save_png(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Save chart", "chart.png", "PNG image (*.png)")
+        path, _ = QFileDialog.getSaveFileName(self, _t("Save chart"), "chart.png", "PNG image (*.png)")
         if path:
             self.to_image(3).save(path)

@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """Digonto Sheets - spreadsheets with formulas, charts, XLSX and CSV. PySide6 only."""
+try:
+    from digonto_i18n import tr as _t
+except ImportError:  # pragma: no cover
+    def _t(s):
+        return s
+
 import copy
 import os
 import re
@@ -288,7 +294,7 @@ class SheetsWindow(QMainWindow):
 
     def build_menu(self):
         mb = self.menuBar()
-        fm = mb.addMenu("File")
+        fm = mb.addMenu(_t("File"))
         for a in (self.a_new, self.a_open, self.a_save, self.a_saveas):
             fm.addAction(a)
         self.a_close = act(self, "Close project", self.close_document, "Ctrl+W")
@@ -296,108 +302,108 @@ class SheetsWindow(QMainWindow):
         fm.addAction(self.a_print)
         fm.addAction(self.a_pdf)
         fm.addAction(self.a_csv)
-        fm.addAction("Export as HTML table ...", self.export_html)
+        fm.addAction(_t("Export as HTML table ..."), self.export_html)
         fm.addSeparator()
         fm.addAction(self.a_close)
         fm.addSeparator()
-        fm.addAction(QAction("Exit\tCtrl+Q", self, triggered=self.close))
-        q = QAction("Quit (force)", self, triggered=lambda: os._exit(0))
+        fm.addAction(QAction(_t("Exit\tCtrl+Q"), self, triggered=self.close))
+        q = QAction(_t("Quit (force)"), self, triggered=lambda: os._exit(0))
         fm.addAction(q)
         QAction("", self)
-        em = mb.addMenu("Edit")
-        em.addAction("Undo\tCtrl+Z", self.undo)
-        em.addAction("Redo\tCtrl+Y", self.redo)
+        em = mb.addMenu(_t("Edit"))
+        em.addAction(_t("Undo\tCtrl+Z"), self.undo)
+        em.addAction(_t("Redo\tCtrl+Y"), self.redo)
         em.addSeparator()
-        em.addAction("Cut\tCtrl+X", lambda: self.grid.copy(cut=True))
-        em.addAction("Copy\tCtrl+C", self.grid.copy)
-        em.addAction("Paste\tCtrl+V", lambda: self.grid.paste("all"))
-        ps = em.addMenu("Paste special")
+        em.addAction(_t("Cut\tCtrl+X"), lambda: self.grid.copy(cut=True))
+        em.addAction(_t("Copy\tCtrl+C"), self.grid.copy)
+        em.addAction(_t("Paste\tCtrl+V"), lambda: self.grid.paste("all"))
+        ps = em.addMenu(_t("Paste special"))
         for t, m in (("Values only", "values"), ("Formulas only", "formulas"), ("Formats only", "formats"), ("Transposed", "transpose")):
             ps.addAction(t, lambda m=m: self.grid.paste(m))
         em.addSeparator()
-        em.addAction("Fill down\tCtrl+D", lambda: self.grid.fill_edge("down"))
-        em.addAction("Fill right\tCtrl+R", lambda: self.grid.fill_edge("right"))
-        cm = em.addMenu("Clear")
-        cm.addAction("Clear contents\tDel", self.grid.clear_contents)
-        cm.addAction("Clear formats", self.grid.clear_formats)
-        cm.addAction("Clear all", self.grid.clear_all)
+        em.addAction(_t("Fill down\tCtrl+D"), lambda: self.grid.fill_edge("down"))
+        em.addAction(_t("Fill right\tCtrl+R"), lambda: self.grid.fill_edge("right"))
+        cm = em.addMenu(_t("Clear"))
+        cm.addAction(_t("Clear contents\tDel"), self.grid.clear_contents)
+        cm.addAction(_t("Clear formats"), self.grid.clear_formats)
+        cm.addAction(_t("Clear all"), self.grid.clear_all)
         em.addSeparator()
         em.addAction(self.a_find)
         em.addAction(self.a_replace)
         em.addAction(self.a_goto)
-        em.addAction("Select all\tCtrl+A", self.grid.select_all)
-        vm = mb.addMenu("View")
-        self.a_grid = vm.addAction("Show gridlines", self.toggle_gridlines)
+        em.addAction(_t("Select all\tCtrl+A"), self.grid.select_all)
+        vm = mb.addMenu(_t("View"))
+        self.a_grid = vm.addAction(_t("Show gridlines"), self.toggle_gridlines)
         self.a_grid.setCheckable(True)
         self.a_grid.setChecked(True)
-        self.a_formulas = vm.addAction("Show formulas", self.toggle_show_formulas)
+        self.a_formulas = vm.addAction(_t("Show formulas"), self.toggle_show_formulas)
         self.a_formulas.setCheckable(True)
-        self.a_quick = vm.addAction("Chart panel", self.toggle_quick)
+        self.a_quick = vm.addAction(_t("Chart panel"), self.toggle_quick)
         self.a_quick.setCheckable(True)
         self.a_quick.setChecked(True)
-        fz = vm.addMenu("Freeze")
-        fz.addAction("Top row", lambda: self.freeze(1, 0))
-        fz.addAction("First column", lambda: self.freeze(0, 1))
-        fz.addAction("Top row and first column", lambda: self.freeze(1, 1))
-        fz.addAction("Up to the selected cell", lambda: self.freeze(self.grid.cur[0], self.grid.cur[1]))
-        fz.addAction("Unfreeze", lambda: self.freeze(0, 0))
-        zm = vm.addMenu("Zoom")
+        fz = vm.addMenu(_t("Freeze"))
+        fz.addAction(_t("Top row"), lambda: self.freeze(1, 0))
+        fz.addAction(_t("First column"), lambda: self.freeze(0, 1))
+        fz.addAction(_t("Top row and first column"), lambda: self.freeze(1, 1))
+        fz.addAction(_t("Up to the selected cell"), lambda: self.freeze(self.grid.cur[0], self.grid.cur[1]))
+        fz.addAction(_t("Unfreeze"), lambda: self.freeze(0, 0))
+        zm = vm.addMenu(_t("Zoom"))
         for z in (50, 75, 90, 100, 125, 150, 200):
             zm.addAction(f"{z} %", lambda z=z: self.grid.set_zoom(z / 100))
-        im = mb.addMenu("Insert")
-        im.addAction("Row above", lambda: self.insert_rows(False))
-        im.addAction("Row below", lambda: self.insert_rows(True))
-        im.addAction("Column left", lambda: self.insert_cols(False))
-        im.addAction("Column right", lambda: self.insert_cols(True))
+        im = mb.addMenu(_t("Insert"))
+        im.addAction(_t("Row above"), lambda: self.insert_rows(False))
+        im.addAction(_t("Row below"), lambda: self.insert_rows(True))
+        im.addAction(_t("Column left"), lambda: self.insert_cols(False))
+        im.addAction(_t("Column right"), lambda: self.insert_cols(True))
         im.addSeparator()
         im.addAction(self.a_fx)
         im.addAction(self.a_chart)
-        im.addAction("Note on this cell ...", self.edit_note)
-        im.addAction("New sheet", self.add_sheet)
+        im.addAction(_t("Note on this cell ..."), self.edit_note)
+        im.addAction(_t("New sheet"), self.add_sheet)
         im.addSeparator()
         im.addAction("Today's date\tCtrl+;", lambda: self.insert_now("date"))
         im.addAction("Current time\tCtrl+Shift+;", lambda: self.insert_now("time"))
-        im.addAction("Hyperlink ...", self.insert_link)
-        fo = mb.addMenu("Format")
+        im.addAction(_t("Hyperlink ..."), self.insert_link)
+        fo = mb.addMenu(_t("Format"))
         fo.addAction(self.a_fmt)
         for a in (self.a_bold, self.a_italic, self.a_under, self.a_strike):
             fo.addAction(a)
         fo.addSeparator()
-        nf = fo.addMenu("Number")
+        nf = fo.addMenu(_t("Number"))
         for label, code in FORMATS:
             nf.addAction(label, lambda code=code: self.apply(lambda s: s._replace(fmt=code), "Number format"))
         fo.addAction(self.a_wrap)
         fo.addAction(self.a_merge)
         fo.addSeparator()
-        fo.addAction("Column width ...", self.col_width_dialog)
-        fo.addAction("Row height ...", self.row_height_dialog)
-        fo.addAction("Auto-fit column width", lambda: self.grid.autofit_columns(self.sel_columns()))
-        fo.addAction("Auto-fit row height", lambda: self.grid.autofit_rows(self.sel_rows()))
-        fo.addAction("Hide rows", lambda: self.hide("row", True))
-        fo.addAction("Hide columns", lambda: self.hide("col", True))
-        fo.addAction("Unhide rows and columns", self.unhide_all)
+        fo.addAction(_t("Column width ..."), self.col_width_dialog)
+        fo.addAction(_t("Row height ..."), self.row_height_dialog)
+        fo.addAction(_t("Auto-fit column width"), lambda: self.grid.autofit_columns(self.sel_columns()))
+        fo.addAction(_t("Auto-fit row height"), lambda: self.grid.autofit_rows(self.sel_rows()))
+        fo.addAction(_t("Hide rows"), lambda: self.hide("row", True))
+        fo.addAction(_t("Hide columns"), lambda: self.hide("col", True))
+        fo.addAction(_t("Unhide rows and columns"), self.unhide_all)
         fo.addSeparator()
-        fo.addAction("Conditional formatting ...", self.cf_dialog)
-        self.fill_table_styles(fo.addMenu("Format as table"))
-        self.fill_cell_styles(fo.addMenu("Cell styles"))
-        self.fill_case(fo.addMenu("Change case"))
-        dm = mb.addMenu("Data")
-        dm.addAction("Sort A to Z", lambda: self.quick_sort(False))
-        dm.addAction("Sort Z to A", lambda: self.quick_sort(True))
-        dm.addAction("Sort range ...", self.sort_dialog)
+        fo.addAction(_t("Conditional formatting ..."), self.cf_dialog)
+        self.fill_table_styles(fo.addMenu(_t("Format as table")))
+        self.fill_cell_styles(fo.addMenu(_t("Cell styles")))
+        self.fill_case(fo.addMenu(_t("Change case")))
+        dm = mb.addMenu(_t("Data"))
+        dm.addAction(_t("Sort A to Z"), lambda: self.quick_sort(False))
+        dm.addAction(_t("Sort Z to A"), lambda: self.quick_sort(True))
+        dm.addAction(_t("Sort range ..."), self.sort_dialog)
         dm.addAction(self.a_filter)
         dm.addSeparator()
-        dm.addAction("Data validation ...", self.validation_dialog)
-        dm.addAction("Remove duplicate rows", self.remove_duplicates)
-        dm.addAction("Split text into columns ...", self.text_to_columns)
-        dm.addAction("Named ranges ...", self.names_dialog)
+        dm.addAction(_t("Data validation ..."), self.validation_dialog)
+        dm.addAction(_t("Remove duplicate rows"), self.remove_duplicates)
+        dm.addAction(_t("Split text into columns ..."), self.text_to_columns)
+        dm.addAction(_t("Named ranges ..."), self.names_dialog)
         dm.addSeparator()
-        dm.addAction("Fill series ...", self.fill_series)
-        dm.addAction("Goal seek ...", self.goal_seek)
-        dm.addAction("Subtotals ...", self.subtotals)
-        hm = mb.addMenu("Help")
-        hm.addAction("Function list ...", self.insert_function)
-        hm.addAction("Keyboard shortcuts", self.shortcuts_help)
+        dm.addAction(_t("Fill series ..."), self.fill_series)
+        dm.addAction(_t("Goal seek ..."), self.goal_seek)
+        dm.addAction(_t("Subtotals ..."), self.subtotals)
+        hm = mb.addMenu(_t("Help"))
+        hm.addAction(_t("Function list ..."), self.insert_function)
+        hm.addAction(_t("Keyboard shortcuts"), self.shortcuts_help)
         hm.addAction(f"About {APP_NAME}", self.about)
 
     def build_toolbars(self):
@@ -412,7 +418,7 @@ class SheetsWindow(QMainWindow):
         self.font_box.setMaximumWidth(170)
         self.font_box.addItem("Default")
         self.font_box.addItems(sorted(set(QFontDatabase.families())))
-        self.font_box.setToolTip("Font")
+        self.font_box.setToolTip(_t("Font"))
         self.font_box.activated.connect(lambda i: self.apply(lambda s: s._replace(font=None if i == 0 else self.font_box.currentText()), "Font"))
         t1.addWidget(self.font_box)
         self.size_box = QComboBox()
@@ -420,7 +426,7 @@ class SheetsWindow(QMainWindow):
         self.size_box.addItems(["8", "9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36", "48", "72"])
         self.size_box.setCurrentText("11")
         self.size_box.setFixedWidth(64)
-        self.size_box.setToolTip("Font size")
+        self.size_box.setToolTip(_t("Font size"))
         self.size_box.activated.connect(lambda i: self.set_size(self.size_box.currentText()))
         self.size_box.lineEdit().editingFinished.connect(lambda: self.set_size(self.size_box.currentText()))
         t1.addWidget(self.size_box)
@@ -435,7 +441,7 @@ class SheetsWindow(QMainWindow):
         t1.addWidget(self.cb_fill)
         bm = QToolButton()
         bm.setIcon(icon("borders"))
-        bm.setToolTip("Borders")
+        bm.setToolTip(_t("Borders"))
         bm.setPopupMode(QToolButton.InstantPopup)
         m = QMenu(bm)
         for label, ic, mode in (("All borders", "b_all", "all"), ("Outside borders", "borders", "outer"), ("Bottom border", "b_bottom", "bottom"), ("Top border", "b_top", "top"),
@@ -454,7 +460,7 @@ class SheetsWindow(QMainWindow):
         grp.setExclusive(False)
         vm = QToolButton()
         vm.setIcon(icon("valignmid"))
-        vm.setToolTip("Vertical alignment")
+        vm.setToolTip(_t("Vertical alignment"))
         vm.setPopupMode(QToolButton.InstantPopup)
         m = QMenu(vm)
         for label, ic, key in (("Top", "valigntop", "top"), ("Middle", "valignmid", "middle"), ("Bottom", "valignbot", "bottom")):
@@ -471,7 +477,7 @@ class SheetsWindow(QMainWindow):
         for label, code in FORMATS:
             self.fmt_box.addItem(label.split("  ")[0], code)
         self.fmt_box.addItem("More formats ...", "__more__")
-        self.fmt_box.setToolTip("Number format")
+        self.fmt_box.setToolTip(_t("Number format"))
         self.fmt_box.activated.connect(self.fmt_chosen)
         t2.addWidget(self.fmt_box)
         for ic, tip, code in (("currency", "Currency", "$#,##0.00"), ("percent", "Percent", "0%"), ("comma", "Thousands separator", "#,##0.00")):
@@ -481,7 +487,7 @@ class SheetsWindow(QMainWindow):
         t2 = top                                   # from here on: the top row
         sm = QToolButton()
         sm.setIcon(icon("sum"))
-        sm.setToolTip("AutoSum")
+        sm.setToolTip(_t("AutoSum"))
         sm.setPopupMode(QToolButton.MenuButtonPopup)
         sm.clicked.connect(lambda: self.autosum("SUM"))
         m = QMenu(sm)
@@ -496,19 +502,19 @@ class SheetsWindow(QMainWindow):
         t2.addAction(self.a_filter)
         fz = QToolButton()
         fz.setIcon(icon("freeze"))
-        fz.setToolTip("Freeze rows / columns")
+        fz.setToolTip(_t("Freeze rows / columns"))
         fz.setPopupMode(QToolButton.InstantPopup)
         m = QMenu(fz)
-        m.addAction("Top row", lambda: self.freeze(1, 0))
-        m.addAction("First column", lambda: self.freeze(0, 1))
-        m.addAction("Up to the selected cell", lambda: self.freeze(self.grid.cur[0], self.grid.cur[1]))
-        m.addAction("Unfreeze", lambda: self.freeze(0, 0))
+        m.addAction(_t("Top row"), lambda: self.freeze(1, 0))
+        m.addAction(_t("First column"), lambda: self.freeze(0, 1))
+        m.addAction(_t("Up to the selected cell"), lambda: self.freeze(self.grid.cur[0], self.grid.cur[1]))
+        m.addAction(_t("Unfreeze"), lambda: self.freeze(0, 0))
         fz.setMenu(m)
         t2.addWidget(fz)
         t2.addSeparator()
         cf = QToolButton()
         cf.setIcon(icon("cf"))
-        cf.setToolTip("Conditional formatting")
+        cf.setToolTip(_t("Conditional formatting"))
         cf.setPopupMode(QToolButton.InstantPopup)
         m = QMenu(cf)
         for label, kind in (("Greater than ...", "greater than"), ("Less than ...", "less than"), ("Equal to ...", "equal to"), ("Text contains ...", "text contains")):
@@ -517,19 +523,19 @@ class SheetsWindow(QMainWindow):
         for label, kind in (("Duplicate values", "duplicate values"), ("Top 10", "top 10"), ("Bottom 10", "bottom 10"), ("Above average", "above average"), ("Colour scale", "color scale"), ("Data bars", "data bars")):
             m.addAction(label, lambda kind=kind: self.cf_quick(kind, ask=False))
         m.addSeparator()
-        m.addAction("Manage rules ...", self.cf_dialog)
+        m.addAction(_t("Manage rules ..."), self.cf_dialog)
         cf.setMenu(m)
         t2.addWidget(cf)
         t2.addAction(self.a_chart)
         t2.addAction(self.a_find)
         cl = QToolButton()
         cl.setIcon(icon("clear"))
-        cl.setToolTip("Clear")
+        cl.setToolTip(_t("Clear"))
         cl.setPopupMode(QToolButton.InstantPopup)
         m = QMenu(cl)
-        m.addAction("Clear contents", self.grid.clear_contents)
-        m.addAction("Clear formats", self.grid.clear_formats)
-        m.addAction("Clear all", self.grid.clear_all)
+        m.addAction(_t("Clear contents"), self.grid.clear_contents)
+        m.addAction(_t("Clear formats"), self.grid.clear_formats)
+        m.addAction(_t("Clear all"), self.grid.clear_all)
         cl.setMenu(m)
         t2.addWidget(cl)
         t2.addSeparator()
@@ -545,7 +551,7 @@ class SheetsWindow(QMainWindow):
         lay.setSpacing(6)
         self.name_box = QLineEdit()
         self.name_box.setFixedWidth(120)
-        self.name_box.setToolTip("Name box: type a cell (B7), a range (A1:C9) or a name and press Enter")
+        self.name_box.setToolTip(_t("Name box: type a cell (B7), a range (A1:C9) or a name and press Enter"))
         self.name_box.setFixedWidth(90)
         self.name_box.setStyleSheet("/*dg-keep*/ QLineEdit{background:transparent; border:none; color:#C9B6DA;"
                                     " padding:3px 4px; font-weight:600;} QLineEdit:focus{background:#100B26; border-radius:6px;}")
@@ -553,7 +559,7 @@ class SheetsWindow(QMainWindow):
         self.fx_btn.setDefaultAction(self.a_fx)
         self.fx_btn.setAutoRaise(True)
         self.formula = QLineEdit()
-        self.formula.setPlaceholderText("Type a value or a formula, like =SUM(A1:A9)")
+        self.formula.setPlaceholderText(_t("Type a value or a formula, like =SUM(A1:A9)"))
         self.formula.setStyleSheet("/*dg-keep*/ QLineEdit{background:transparent; border:none; color:#F3EAF7;"
                                    " padding:3px 4px; font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;}"
                                    " QLineEdit:focus{background:#100B26; border-radius:6px;}")
@@ -588,7 +594,7 @@ class SheetsWindow(QMainWindow):
         else:
             add = QToolButton()
             add.setIcon(icon("plus"))
-            add.setToolTip("Add a sheet")
+            add.setToolTip(_t("Add a sheet"))
             add.setAutoRaise(True)
             add.clicked.connect(self.add_sheet)
         lay.addWidget(add, 0, Qt.AlignTop)
@@ -597,7 +603,7 @@ class SheetsWindow(QMainWindow):
 
     def build_status(self):
         sb = self.statusBar()
-        self.stat_msg = QLabel("Ready")
+        self.stat_msg = QLabel(_t("Ready"))
         self.stat_sel = QLabel("")
         self.stat_sel.setStyleSheet("padding:0 12px;")
         self.zoom_lbl = QLabel("100%")
@@ -777,7 +783,7 @@ class SheetsWindow(QMainWindow):
         self.cb_text.color, self.cb_fill.color = st.color, st.bg
         self.cb_text.refresh()
         self.cb_fill.refresh()
-        self.a_merge.setText("Unmerge cells" if g.merge_at(r, c) else "Merge cells")
+        self.a_merge.setText(_t("Unmerge cells") if g.merge_at(r, c) else "Merge cells")
         self.a_filter.setCheckable(True)
         self.a_filter.blockSignals(True)
         self.a_filter.setChecked(bool(g.sheet.filter))
@@ -1017,18 +1023,18 @@ class SheetsWindow(QMainWindow):
         top.addWidget(mbtn("Aa", "Change case", self.fill_case))
 
         def tools(m):
-            m.addAction("Fill series ...", self.fill_series)
-            m.addAction("Goal seek ...", self.goal_seek)
-            m.addAction("Subtotals ...", self.subtotals)
+            m.addAction(_t("Fill series ..."), self.fill_series)
+            m.addAction(_t("Goal seek ..."), self.goal_seek)
+            m.addAction(_t("Subtotals ..."), self.subtotals)
             m.addSeparator()
-            m.addAction("Remove duplicate rows", self.remove_duplicates)
-            m.addAction("Split text into columns ...", self.text_to_columns)
-            m.addAction("Data validation ...", self.validation_dialog)
-            m.addAction("Named ranges ...", self.names_dialog)
+            m.addAction(_t("Remove duplicate rows"), self.remove_duplicates)
+            m.addAction(_t("Split text into columns ..."), self.text_to_columns)
+            m.addAction(_t("Data validation ..."), self.validation_dialog)
+            m.addAction(_t("Named ranges ..."), self.names_dialog)
             m.addSeparator()
             m.addAction("Today's date (Ctrl+;)", lambda: self.insert_now("date"))
             m.addAction("Current time (Ctrl+Shift+;)", lambda: self.insert_now("time"))
-            m.addAction("Hyperlink ...", self.insert_link)
+            m.addAction(_t("Hyperlink ..."), self.insert_link)
         top.addWidget(mbtn("Tools", "Fill series, goal seek, subtotals, data tools", tools))
 
     def _styles_by_cell(self, fns, label):
@@ -1056,7 +1062,7 @@ class SheetsWindow(QMainWindow):
     def fill_table_styles(self, m):
         for name in self.TABLE_STYLES:
             m.addAction(name, lambda name=name: self.format_table(name))
-        m.addAction("Remove table look", lambda: self.format_table(None))
+        m.addAction(_t("Remove table look"), lambda: self.format_table(None))
 
     def format_table(self, name):
         g = self.grid
@@ -1101,9 +1107,9 @@ class SheetsWindow(QMainWindow):
             m.addAction(name, lambda name=name: self.apply(lambda s, kw=self.CELL_STYLES[name]: s._replace(**kw), "Cell style"))
 
     def fill_case(self, m):
-        m.addAction("UPPERCASE", lambda: self.change_case(str.upper))
-        m.addAction("lowercase", lambda: self.change_case(str.lower))
-        m.addAction("Proper Case", lambda: self.change_case(str.title))
+        m.addAction(_t("UPPERCASE"), lambda: self.change_case(str.upper))
+        m.addAction(_t("lowercase"), lambda: self.change_case(str.lower))
+        m.addAction(_t("Proper Case"), lambda: self.change_case(str.title))
 
     def change_case(self, fn_):
         sh = self.grid.sheet
@@ -1124,10 +1130,10 @@ class SheetsWindow(QMainWindow):
         self.sel_changed()
 
     def insert_link(self):
-        url, ok = QInputDialog.getText(self, "Hyperlink", "Address (https://… or a file):")
+        url, ok = QInputDialog.getText(self, _t("Hyperlink"), "Address (https://… or a file):")
         if not ok or not url.strip():
             return
-        name, ok = QInputDialog.getText(self, "Hyperlink", "Text to show:", text=url.strip())
+        name, ok = QInputDialog.getText(self, _t("Hyperlink"), "Text to show:", text=url.strip())
         if not ok:
             return
         r, c = self.grid.cur
@@ -1140,7 +1146,7 @@ class SheetsWindow(QMainWindow):
         g = self.grid
         r1, c1, r2, c2 = g.sel[-1]
         d = QDialog(self)
-        d.setWindowTitle("Fill series")
+        d.setWindowTitle(_t("Fill series"))
         f = QFormLayout(d)
         direction = QComboBox()
         direction.addItems(["Down (columns)", "Right (rows)"])
@@ -1152,7 +1158,7 @@ class SheetsWindow(QMainWindow):
         step.setDecimals(4)
         step.setValue(1)
         stop = QLineEdit()
-        stop.setPlaceholderText("optional stop value")
+        stop.setPlaceholderText(_t("optional stop value"))
         for lab, w in (("Series in", direction), ("Type", kind), ("Step", step), ("Stop at", stop)):
             f.addRow(lab, w)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -1209,12 +1215,12 @@ class SheetsWindow(QMainWindow):
         from PySide6.QtWidgets import QFormLayout, QDialogButtonBox
         g = self.grid
         d = QDialog(self)
-        d.setWindowTitle("Goal seek")
+        d.setWindowTitle(_t("Goal seek"))
         f = QFormLayout(d)
         set_cell = QLineEdit(F.cell_name(*g.cur))
         to_val = QLineEdit()
         by_cell = QLineEdit()
-        by_cell.setPlaceholderText("a cell with a number (not a formula)")
+        by_cell.setPlaceholderText(_t("a cell with a number (not a formula)"))
         for lab, w in (("Set cell (formula)", set_cell), ("To value", to_val), ("By changing cell", by_cell)):
             f.addRow(lab, w)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -1287,7 +1293,7 @@ class SheetsWindow(QMainWindow):
             QMessageBox.information(self, APP_NAME, "Select the table with its header row (the data sorted by the group column).")
             return
         cols = [F.col_name(c) for c in range(c1, c2 + 1)]
-        grp, ok = QInputDialog.getItem(self, "Subtotals", "At each change in column:", cols, 0, False)
+        grp, ok = QInputDialog.getItem(self, _t("Subtotals"), "At each change in column:", cols, 0, False)
         if not ok:
             return
         gc = c1 + cols.index(grp)
@@ -1437,7 +1443,7 @@ class SheetsWindow(QMainWindow):
         if self.a_paintfmt.isChecked():
             r, c = g.cur
             self.format_painter = self.wb.style_of(g.sheet, r, c)
-            self.stat_msg.setText("Select the cells to paint")
+            self.stat_msg.setText(_t("Select the cells to paint"))
             g.selection_changed.connect(self._paint_apply)
         else:
             self._paint_done()
@@ -1455,7 +1461,7 @@ class SheetsWindow(QMainWindow):
             pass
         self.format_painter = None
         self.a_paintfmt.setChecked(False)
-        self.stat_msg.setText("Ready")
+        self.stat_msg.setText(_t("Ready"))
 
     def sel_rows(self):
         out = []
@@ -1536,7 +1542,7 @@ class SheetsWindow(QMainWindow):
 
     def col_width_dialog(self):
         c = self.grid.cur[1]
-        v, ok = QInputDialog.getInt(self, "Column width", "Width in pixels:", int(self.grid.ax_c.size(c)), 6, 1000)
+        v, ok = QInputDialog.getInt(self, _t("Column width"), "Width in pixels:", int(self.grid.ax_c.size(c)), 6, 1000)
         if ok:
             new = dict(self.grid.sheet.colw)
             for cc in self.sel_columns():
@@ -1546,7 +1552,7 @@ class SheetsWindow(QMainWindow):
 
     def row_height_dialog(self):
         r = self.grid.cur[0]
-        v, ok = QInputDialog.getInt(self, "Row height", "Height in pixels:", int(self.grid.ax_r.size(r)), 6, 1000)
+        v, ok = QInputDialog.getInt(self, _t("Row height"), "Height in pixels:", int(self.grid.ax_r.size(r)), 6, 1000)
         if ok:
             new = dict(self.grid.sheet.rowh)
             for rr in self.sel_rows():
@@ -1571,7 +1577,7 @@ class SheetsWindow(QMainWindow):
     def edit_note(self):
         r, c = self.grid.cur
         sh = self.grid.sheet
-        text, ok = QInputDialog.getMultiLineText(self, "Note", f"Note for {F.cell_name(r, c)} (empty to remove):", sh.comments.get((r, c), ""))
+        text, ok = QInputDialog.getMultiLineText(self, _t("Note"), f"Note for {F.cell_name(r, c)} (empty to remove):", sh.comments.get((r, c), ""))
         if ok:
             d = dict(sh.comments)
             if text.strip():
@@ -1778,8 +1784,8 @@ class SheetsWindow(QMainWindow):
             vals[t] = vals.get(t, 0) + 1
         hidden = set(f["hidden"].get(col, set()))
         m = QMenu(self)
-        m.addAction("Sort A to Z", lambda: self.sort_by_col(col, False))
-        m.addAction("Sort Z to A", lambda: self.sort_by_col(col, True))
+        m.addAction(_t("Sort A to Z"), lambda: self.sort_by_col(col, False))
+        m.addAction(_t("Sort Z to A"), lambda: self.sort_by_col(col, True))
         m.addSeparator()
         lw = QListWidget()
         lw.setMinimumWidth(220)
@@ -1794,12 +1800,12 @@ class SheetsWindow(QMainWindow):
         lay = QVBoxLayout(w)
         lay.setContentsMargins(6, 6, 6, 6)
         row = QHBoxLayout()
-        b_all, b_none = QPushButton("All"), QPushButton("None")
+        b_all, b_none = QPushButton(_t("All")), QPushButton(_t("None"))
         row.addWidget(b_all)
         row.addWidget(b_none)
         lay.addLayout(row)
         lay.addWidget(lw)
-        ok = ui.primary(QPushButton("OK"))
+        ok = ui.primary(QPushButton(_t("OK")))
         lay.addWidget(ok)
         b_all.clicked.connect(lambda: [lw.item(i).setCheckState(Qt.Checked) for i in range(lw.count())])
         b_none.clicked.connect(lambda: [lw.item(i).setCheckState(Qt.Unchecked) for i in range(lw.count())])
@@ -1836,7 +1842,7 @@ class SheetsWindow(QMainWindow):
             keep.append(r)
         removed = (r2 - start + 1) - len(keep)
         if not removed:
-            self.stat_msg.setText("No duplicate rows found")
+            self.stat_msg.setText(_t("No duplicate rows found"))
             return
         sh = g.sheet
         ch = {}
@@ -1912,7 +1918,7 @@ class SheetsWindow(QMainWindow):
         rng = range_text(r1, c1, min(r2, max(ur, r1)), min(c2, max(uc, c1)))
         a = ""
         if ask:
-            a, ok = QInputDialog.getText(self, "Conditional formatting", f"Format cells in {rng} when {kind}:")
+            a, ok = QInputDialog.getText(self, _t("Conditional formatting"), f"Format cells in {rng} when {kind}:")
             if not ok:
                 return
         rule = {"kind": kind, "range": rng, "a": a, "b": "", "fg": "#9C0006", "bg": "#FFC7CE"}
@@ -1947,7 +1953,7 @@ class SheetsWindow(QMainWindow):
         for cw in self._charts:
             cw.selected = cw is w
         w.update()
-        self.stat_msg.setText("Chart added - drag to move, drag the edges to resize, double-click to edit")
+        self.stat_msg.setText(_t("Chart added - drag to move, drag the edges to resize, double-click to edit"))
 
     def edit_chart(self, w):
         d = ChartDialog(self, w.ch, self.grid.sheet.name)
@@ -2012,7 +2018,7 @@ class SheetsWindow(QMainWindow):
         if direction < 0:
             order.reverse()
         if not order:
-            d.info.setText("Nothing to search")
+            d.info.setText(_t("Nothing to search"))
             return
         cur = (g.sheet, g.cur)
         start = 0
@@ -2032,7 +2038,7 @@ class SheetsWindow(QMainWindow):
                 g.go_to(*k)
                 d.info.setText("")
                 return
-        d.info.setText("Not found")
+        d.info.setText(_t("Not found"))
 
     def replace_one(self):
         match = self._matcher()
@@ -2098,18 +2104,18 @@ class SheetsWindow(QMainWindow):
         if i < 0:
             return
         m = QMenu(self)
-        m.addAction("Rename", lambda: self.rename_sheet(i))
-        m.addAction("Duplicate", lambda: self.wb.duplicate_sheet(self.wb.sheets[i].name))
-        m.addAction("Delete", lambda: self.delete_sheet(i))
-        m.addAction("Tab colour ...", lambda: self.tab_color(i))
+        m.addAction(_t("Rename"), lambda: self.rename_sheet(i))
+        m.addAction(_t("Duplicate"), lambda: self.wb.duplicate_sheet(self.wb.sheets[i].name))
+        m.addAction(_t("Delete"), lambda: self.delete_sheet(i))
+        m.addAction(_t("Tab colour ..."), lambda: self.tab_color(i))
         m.addSeparator()
-        m.addAction("Move left", lambda: self.move_sheet(i, -1))
-        m.addAction("Move right", lambda: self.move_sheet(i, 1))
+        m.addAction(_t("Move left"), lambda: self.move_sheet(i, -1))
+        m.addAction(_t("Move right"), lambda: self.move_sheet(i, 1))
         m.exec(self.tabs.mapToGlobal(pos))
 
     def rename_sheet(self, i):
         old = self.wb.sheets[i].name
-        new, ok = QInputDialog.getText(self, "Rename sheet", "Sheet name:", text=old)
+        new, ok = QInputDialog.getText(self, _t("Rename sheet"), "Sheet name:", text=old)
         new = new.strip()[:31]
         if ok and new and new != old:
             if self.wb.sheet(new) and new.lower() != old.lower():
@@ -2146,50 +2152,50 @@ class SheetsWindow(QMainWindow):
         m = QMenu(self)
         g = self.grid
         if area == "cell":
-            m.addAction("Cut", lambda: g.copy(cut=True))
-            m.addAction("Copy", g.copy)
-            m.addAction("Paste", lambda: g.paste("all"))
-            ps = m.addMenu("Paste special")
+            m.addAction(_t("Cut"), lambda: g.copy(cut=True))
+            m.addAction(_t("Copy"), g.copy)
+            m.addAction(_t("Paste"), lambda: g.paste("all"))
+            ps = m.addMenu(_t("Paste special"))
             for t, mode in (("Values only", "values"), ("Formats only", "formats"), ("Transposed", "transpose")):
                 ps.addAction(t, lambda mode=mode: g.paste(mode))
             m.addSeparator()
-            m.addAction("Insert row above", lambda: self.insert_rows(False))
-            m.addAction("Insert column left", lambda: self.insert_cols(False))
-            m.addAction("Delete row", self.delete_rows)
-            m.addAction("Delete column", self.delete_cols)
+            m.addAction(_t("Insert row above"), lambda: self.insert_rows(False))
+            m.addAction(_t("Insert column left"), lambda: self.insert_cols(False))
+            m.addAction(_t("Delete row"), self.delete_rows)
+            m.addAction(_t("Delete column"), self.delete_cols)
             m.addSeparator()
-            m.addAction("Clear contents", g.clear_contents)
+            m.addAction(_t("Clear contents"), g.clear_contents)
             m.addAction(self.a_fmt)
-            m.addAction("Sort A to Z", lambda: self.quick_sort(False))
-            m.addAction("Note ...", self.edit_note)
+            m.addAction(_t("Sort A to Z"), lambda: self.quick_sort(False))
+            m.addAction(_t("Note ..."), self.edit_note)
         elif area == "col":
-            m.addAction("Cut", lambda: g.copy(cut=True))
-            m.addAction("Copy", g.copy)
-            m.addAction("Paste", lambda: g.paste("all"))
+            m.addAction(_t("Cut"), lambda: g.copy(cut=True))
+            m.addAction(_t("Copy"), g.copy)
+            m.addAction(_t("Paste"), lambda: g.paste("all"))
             m.addSeparator()
-            m.addAction("Insert column left", lambda: self.insert_cols(False))
-            m.addAction("Insert column right", lambda: self.insert_cols(True))
-            m.addAction("Delete column", self.delete_cols)
-            m.addAction("Clear contents", g.clear_contents)
+            m.addAction(_t("Insert column left"), lambda: self.insert_cols(False))
+            m.addAction(_t("Insert column right"), lambda: self.insert_cols(True))
+            m.addAction(_t("Delete column"), self.delete_cols)
+            m.addAction(_t("Clear contents"), g.clear_contents)
             m.addSeparator()
-            m.addAction("Hide column", lambda: self.hide("col", True))
-            m.addAction("Unhide all", self.unhide_all)
-            m.addAction("Column width ...", self.col_width_dialog)
-            m.addAction("Auto-fit width", lambda: g.autofit_columns(self.sel_columns()))
+            m.addAction(_t("Hide column"), lambda: self.hide("col", True))
+            m.addAction(_t("Unhide all"), self.unhide_all)
+            m.addAction(_t("Column width ..."), self.col_width_dialog)
+            m.addAction(_t("Auto-fit width"), lambda: g.autofit_columns(self.sel_columns()))
         else:
-            m.addAction("Cut", lambda: g.copy(cut=True))
-            m.addAction("Copy", g.copy)
-            m.addAction("Paste", lambda: g.paste("all"))
+            m.addAction(_t("Cut"), lambda: g.copy(cut=True))
+            m.addAction(_t("Copy"), g.copy)
+            m.addAction(_t("Paste"), lambda: g.paste("all"))
             m.addSeparator()
-            m.addAction("Insert row above", lambda: self.insert_rows(False))
-            m.addAction("Insert row below", lambda: self.insert_rows(True))
-            m.addAction("Delete row", self.delete_rows)
-            m.addAction("Clear contents", g.clear_contents)
+            m.addAction(_t("Insert row above"), lambda: self.insert_rows(False))
+            m.addAction(_t("Insert row below"), lambda: self.insert_rows(True))
+            m.addAction(_t("Delete row"), self.delete_rows)
+            m.addAction(_t("Clear contents"), g.clear_contents)
             m.addSeparator()
-            m.addAction("Hide row", lambda: self.hide("row", True))
-            m.addAction("Unhide all", self.unhide_all)
-            m.addAction("Row height ...", self.row_height_dialog)
-            m.addAction("Auto-fit height", lambda: g.autofit_rows(self.sel_rows()))
+            m.addAction(_t("Hide row"), lambda: self.hide("row", True))
+            m.addAction(_t("Unhide all"), self.unhide_all)
+            m.addAction(_t("Row height ..."), self.row_height_dialog)
+            m.addAction(_t("Auto-fit height"), lambda: g.autofit_rows(self.sel_rows()))
         m.exec(pos)
 
     # ------------------------------------------------------------------ files
@@ -2206,15 +2212,15 @@ class SheetsWindow(QMainWindow):
 
     def rail_export(self):
         m = QMenu(self)
-        m.addAction("Save as …", lambda: self.save(True))
-        m.addAction("Export PDF …", self.export_pdf)
+        m.addAction(_t("Save as …"), lambda: self.save(True))
+        m.addAction(_t("Export PDF …"), self.export_pdf)
         b = self.rail.button("export")
         m.exec(b.mapToGlobal(b.rect().topRight()))
 
     def rail_settings(self):
         m = QMenu(self)
-        m.addAction("Function list …", self.insert_function)
-        m.addAction("Keyboard shortcuts", self.shortcuts_help)
+        m.addAction(_t("Function list …"), self.insert_function)
+        m.addAction(_t("Keyboard shortcuts"), self.shortcuts_help)
         m.addSeparator()
         m.addAction(f"About {APP_NAME}", self.about)
         b = self.rail.button("settings")
@@ -2289,7 +2295,7 @@ class SheetsWindow(QMainWindow):
         self.grid.commit_edit() if self.grid.editor else None
         path = self.wb.path
         if as_new or not path:
-            path, flt = QFileDialog.getSaveFileName(self, "Save", path or "Untitled.xlsx", "Excel workbook (*.xlsx);;Digonto spreadsheet (*.dsht)")
+            path, flt = QFileDialog.getSaveFileName(self, _t("Save"), path or "Untitled.xlsx", "Excel workbook (*.xlsx);;Digonto spreadsheet (*.dsht)")
             if not path:
                 return False
             if not path.lower().endswith((".xlsx", ".dsht")):
@@ -2311,7 +2317,7 @@ class SheetsWindow(QMainWindow):
         return True
 
     def export_csv(self):
-        p, _ = QFileDialog.getSaveFileName(self, "Export CSV", self.grid.sheet.name + ".csv", "CSV (*.csv);;Tab separated (*.tsv)")
+        p, _ = QFileDialog.getSaveFileName(self, _t("Export CSV"), self.grid.sheet.name + ".csv", "CSV (*.csv);;Tab separated (*.tsv)")
         if p:
             xlsxio.write_csv(self.wb, p, self.grid.sheet.name, "\t" if p.lower().endswith(".tsv") else ",")
             self.stat_msg.setText(f"Exported {os.path.basename(p)}")
@@ -2349,7 +2355,7 @@ class SheetsWindow(QMainWindow):
         doc.print_(pr)
 
     def export_pdf(self):
-        p, _ = QFileDialog.getSaveFileName(self, "Export PDF", (os.path.splitext(self.wb.path)[0] if self.wb.path else self.grid.sheet.name) + ".pdf", "PDF (*.pdf)")
+        p, _ = QFileDialog.getSaveFileName(self, _t("Export PDF"), (os.path.splitext(self.wb.path)[0] if self.wb.path else self.grid.sheet.name) + ".pdf", "PDF (*.pdf)")
         if not p:
             return
         w = QPdfWriter(p)
@@ -2361,14 +2367,14 @@ class SheetsWindow(QMainWindow):
         self.stat_msg.setText(f"Saved {os.path.basename(p)}")
 
     def export_html(self):
-        p, _ = QFileDialog.getSaveFileName(self, "Export HTML", self.grid.sheet.name + ".html", "HTML (*.html)")
+        p, _ = QFileDialog.getSaveFileName(self, _t("Export HTML"), self.grid.sheet.name + ".html", "HTML (*.html)")
         if p:
             with open(p, "w", encoding="utf-8") as f:
                 f.write("<!doctype html><meta charset='utf-8'><title>" + self.grid.sheet.name + "</title>" + self.html_table())
 
     # ------------------------------------------------------------------ misc
     def shortcuts_help(self):
-        QMessageBox.information(self, "Keyboard shortcuts", (
+        QMessageBox.information(self, _t("Keyboard shortcuts"), (
             "<b>Move</b>: arrows, Ctrl+arrows (to the edge of data), Home, Ctrl+Home, Ctrl+End, PgUp / PgDn<br>"
             "<b>Select</b>: Shift+arrows, Ctrl+A, Ctrl+Space (column), Shift+Space (row), Ctrl+click<br>"
             "<b>Edit</b>: type to replace, F2 to edit, Enter / Tab to confirm and move, Esc to cancel, Alt+Enter new line in cell<br>"
