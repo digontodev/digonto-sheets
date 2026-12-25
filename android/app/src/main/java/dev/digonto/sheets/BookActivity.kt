@@ -56,9 +56,9 @@ class BookActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Dg.PAPER) }
-        val bar = header("Untitled", null) { leave() }
+        val bar = header(tr("Untitled"), null) { leave() }
         title = ((bar.getChildAt(1) as LinearLayout).getChildAt(0) as TextView)
-        headerAction(bar, "Save") { save() }
+        headerAction(bar, tr("Save")) { save() }
         headerAction(bar, "⋯") { more() }
         root.addView(bar)
 
@@ -67,7 +67,7 @@ class BookActivity : AppCompatActivity() {
         ref = TextView(this).apply { textSize = 14f; setTextColor(Dg.WINE); setTypeface(typeface, android.graphics.Typeface.BOLD); minWidth = dp(54); gravity = Gravity.CENTER }
         fb.addView(ref)
         input = EditText(this).apply {
-            textSize = 15f; setTextColor(Dg.INK); hint = "Type a value or =formula"; setHintTextColor(Dg.SOFT); isSingleLine = true
+            textSize = 15f; setTextColor(Dg.INK); hint = tr("Type a value or =formula"); setHintTextColor(Dg.SOFT); isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_DONE; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             background = GradientDrawable().apply { cornerRadius = dpf(10f); setColor(Dg.PAPER) }
             setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -94,9 +94,9 @@ class BookActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 val r = withContext(Dispatchers.IO) { runCatching { Files.read(this@BookActivity, u, name) } }
                 r.onSuccess { book = it; sheetIx = 0; Files.remember(this@BookActivity, u, name); showSheet() }
-                 .onFailure { AlertDialog.Builder(this@BookActivity).setTitle("Cannot open").setMessage(it.message).setPositiveButton("OK") { _, _ -> finish() }.show() }
+                 .onFailure { AlertDialog.Builder(this@BookActivity).setTitle(tr("Cannot open")).setMessage(it.message).setPositiveButton(tr("OK")) { _, _ -> finish() }.show() }
             }
-        } else { title.text = "New spreadsheet"; showSheet() }
+        } else { title.text = tr("New spreadsheet"); showSheet() }
     }
 
     private fun nameOf(u: Uri): String = runCatching {
@@ -175,7 +175,7 @@ class BookActivity : AppCompatActivity() {
             // sum the numbers above the active cell
             var top = grid.selR - 1
             while (top >= 0 && sheet.get(top, grid.selC)?.value is Double) top--
-            if (top + 1 > grid.selR - 1) { Toast.makeText(this, "No numbers above to add up", Toast.LENGTH_SHORT).show(); return }
+            if (top + 1 > grid.selR - 1) { Toast.makeText(this, tr("No numbers above to add up"), Toast.LENGTH_SHORT).show(); return }
             sheet.cell(grid.selR, grid.selC).input = "=SUM(${Formula.cellName(top + 1, grid.selC)}:${Formula.cellName(grid.selR - 1, grid.selC)})"
         } else {
             for (c in lo.second..hi.second) sheet.cell(hi.first + 1, c).input = "=SUM(${Formula.cellName(lo.first, c)}:${Formula.cellName(hi.first, c)})"
@@ -185,13 +185,13 @@ class BookActivity : AppCompatActivity() {
 
     private fun formats() {
         val names = NumFmt.CHOICES.keys.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Number format").setItems(names) { _, w -> restyle { it.copy(fmt = NumFmt.CHOICES[names[w]]!!) } }.show()
+        AlertDialog.Builder(this).setTitle(tr("Number format")).setItems(names) { _, w -> restyle { it.copy(fmt = NumFmt.CHOICES[names[w]]!!) } }.show()
     }
 
     private fun fills() {
         val names = arrayOf("No colour", "Amber", "Rose", "Green", "Blue", "Lilac", "Grey", "Text: red", "Text: blue", "Text: black")
         val hex = arrayOf("", "FFD9A0", "FFC2CF", "C8EBD9", "CFE0FA", "E3D5F5", "E6E6E6")
-        AlertDialog.Builder(this).setTitle("Colour").setItems(names) { _, w ->
+        AlertDialog.Builder(this).setTitle(tr("Colour")).setItems(names) { _, w ->
             when {
                 w < hex.size -> restyle { it.copy(fill = hex[w]) }
                 w == 7 -> restyle { it.copy(color = "C0392B") }
@@ -203,7 +203,7 @@ class BookActivity : AppCompatActivity() {
 
     private fun fillDown() {
         val (lo, hi) = grid.selection.let { it.first to it.second }
-        if (hi.first == lo.first) { Toast.makeText(this, "Select the cells to fill first (drag the corner dot down)", Toast.LENGTH_LONG).show(); return }
+        if (hi.first == lo.first) { Toast.makeText(this, tr("Select the cells to fill first (drag the corner dot down)"), Toast.LENGTH_LONG).show(); return }
         snapshot()
         for (c in lo.second..hi.second) {
             val src = sheet.get(lo.first, c) ?: continue
@@ -226,7 +226,7 @@ class BookActivity : AppCompatActivity() {
         clipAt = lo
         val shown = (lo.first..rmax).joinToString("\n") { r -> (lo.second..cmax).joinToString("\t") { c -> sheet.get(r, c)?.let { NumFmt.show(it) } ?: "" } }
         (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("cells", shown))
-        Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, tr("Copied"), Toast.LENGTH_SHORT).show()
     }
 
     private fun paste() {
@@ -265,7 +265,7 @@ class BookActivity : AppCompatActivity() {
 
     private fun sort() {
         val (lo, hi) = grid.selection.let { it.first to it.second }
-        if (lo.first == hi.first) { Toast.makeText(this, "Select the rows to sort first", Toast.LENGTH_LONG).show(); return }
+        if (lo.first == hi.first) { Toast.makeText(this, tr("Select the rows to sort first"), Toast.LENGTH_LONG).show(); return }
         AlertDialog.Builder(this).setTitle("Sort by column ${Formula.colName(grid.selC)}").setItems(arrayOf("A → Z / 1 → 9", "Z → A / 9 → 1")) { _, w ->
             snapshot()
             val rmax = minOf(hi.first, sheet.maxRow)
@@ -300,16 +300,16 @@ class BookActivity : AppCompatActivity() {
     private fun commitIfEditing() { if (input.hasFocus()) commit(false) }
 
     private fun sheetMenu(i: Int) {
-        AlertDialog.Builder(this).setTitle(book.sheets[i].name).setItems(arrayOf("Rename", "Delete")) { _, w ->
+        AlertDialog.Builder(this).setTitle(book.sheets[i].name).setItems(arrayOf(tr("Rename"), tr("Delete"))) { _, w ->
             if (w == 0) {
-                val f = field("Name", book.sheets[i].name)
-                AlertDialog.Builder(this).setTitle("Rename sheet").setView(FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
-                    .setPositiveButton("OK") { _, _ -> val n = f.text.toString().trim(); if (n.isNotEmpty() && book.sheet(n) == null) { snapshot(); book.sheets[i].name = n; changed(); drawTabs() } }
-                    .setNegativeButton("Cancel", null).show()
+                val f = field(tr("Name"), book.sheets[i].name)
+                AlertDialog.Builder(this).setTitle(tr("Rename sheet")).setView(FrameLayout(this).apply { setPadding(dp(20), 0, dp(20), 0); addView(f) })
+                    .setPositiveButton(tr("OK")) { _, _ -> val n = f.text.toString().trim(); if (n.isNotEmpty() && book.sheet(n) == null) { snapshot(); book.sheets[i].name = n; changed(); drawTabs() } }
+                    .setNegativeButton(tr("Cancel"), null).show()
             } else if (book.sheets.size > 1) {
-                AlertDialog.Builder(this).setMessage("Delete the sheet ${book.sheets[i].name}?").setPositiveButton("Delete") { _, _ ->
+                AlertDialog.Builder(this).setMessage("Delete the sheet ${book.sheets[i].name}?").setPositiveButton(tr("Delete")) { _, _ ->
                     snapshot(); book.sheets.removeAt(i); sheetIx = sheetIx.coerceAtMost(book.sheets.size - 1); changed(); showSheet()
-                }.setNegativeButton("Cancel", null).show()
+                }.setNegativeButton(tr("Cancel"), null).show()
             }
         }.show()
     }
@@ -324,18 +324,18 @@ class BookActivity : AppCompatActivity() {
                 dirty = false; title.text = name; Files.remember(this@BookActivity, u, name)
                 Toast.makeText(this@BookActivity, if (Files.ext(name) == "csv") "Saved (CSV keeps only this sheet's values)" else "Saved", Toast.LENGTH_SHORT).show()
                 afterSave?.invoke(); afterSave = null
-            }.onFailure { Toast.makeText(this@BookActivity, "Could not save here - choose where to save", Toast.LENGTH_LONG).show(); askSaveAs() }
+            }.onFailure { Toast.makeText(this@BookActivity, tr("Could not save here - choose where to save"), Toast.LENGTH_LONG).show(); askSaveAs() }
         }
     }
 
     private fun askSaveAs() {
-        AlertDialog.Builder(this).setTitle("Save as").setItems(arrayOf("Excel workbook (.xlsx)", "CSV (this sheet, values only)")) { _, w ->
+        AlertDialog.Builder(this).setTitle(tr("Save as")).setItems(arrayOf("Excel workbook (.xlsx)", "CSV (this sheet, values only)")) { _, w ->
             saveAs.launch(name.substringBeforeLast('.').ifEmpty { "Spreadsheet" } + if (w == 0) ".xlsx" else ".csv")
         }.setOnCancelListener { afterSave = null }.show()
     }
 
     private fun more() {
-        AlertDialog.Builder(this).setItems(arrayOf("Save as…", "Share")) { _, w -> if (w == 0) askSaveAs() else share() }.show()
+        AlertDialog.Builder(this).setItems(arrayOf(tr("Save as…"), tr("Share"))) { _, w -> if (w == 0) askSaveAs() else share() }.show()
     }
 
     private fun share() {
@@ -355,9 +355,9 @@ class BookActivity : AppCompatActivity() {
     private fun leave() {
         commitIfEditing()
         if (!dirty) { finish(); return }
-        AlertDialog.Builder(this).setTitle("Save changes?")
-            .setPositiveButton("Save") { _, _ -> afterSave = { finish() }; save() }
-            .setNegativeButton("Don't save") { _, _ -> finish() }
-            .setNeutralButton("Cancel", null).show()
+        AlertDialog.Builder(this).setTitle(tr("Save changes?"))
+            .setPositiveButton(tr("Save")) { _, _ -> afterSave = { finish() }; save() }
+            .setNegativeButton(tr("Don't save")) { _, _ -> finish() }
+            .setNeutralButton(tr("Cancel"), null).show()
     }
 }
