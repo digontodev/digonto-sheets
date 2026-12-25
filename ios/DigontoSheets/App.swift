@@ -34,8 +34,11 @@ struct DigontoSheetsApp: App {
     @State private var opened: Opened?
     var body: some Scene {
         WindowGroup {
-            HomeView(opened: $opened).tint(Dg.wine)
-                .onOpenURL { opened = Opened(url: $0) }
+            OpeningHost(title: "Digonto Sheets") {
+                HomeView(opened: $opened).tint(Dg.wine)
+                    .onOpenURL { opened = Opened(url: $0) }
+        
+            }
         }
     }
 }
